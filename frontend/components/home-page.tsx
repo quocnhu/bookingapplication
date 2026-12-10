@@ -1,0 +1,679 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button, Card, Col, Empty, Flex, Row, Select, Tag, Typography } from "antd";
+import {
+  CompassOutlined,
+  ClockCircleOutlined,
+  CalendarOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons";
+import PublicHeader from "@/components/public-header";
+import PublicFooter from "@/components/public-footer";
+import HeroBannerSlideshow, {
+  type HeroBanner,
+} from "@/components/hero-banner-slideshow";
+import PromoCountdown from "@/components/promo-countdown";
+import { discountedPrice, discountFor, isTypePromoActive } from "@/lib/promo";
+import {
+  departureLabel,
+  formatDepartureTime,
+  formatFreeCancellation,
+  formatTourDuration,
+  hasTypePrice,
+  typeDisplayPrice,
+} from "@/lib/tour-display";
+
+interface HomepageTour {
+  id: string;
+  code: string;
+  name: string;
+  slug?: string | null;
+  type: "PRIVATE_TOUR" | "GROUP_TOUR";
+  thumbnailUrl?: string | null;
+  adultPrice?: string | number | null;
+  childPrice?: string | number | null;
+  infantPrice?: string | number | null;
+  currency?: string;
+  durationDays?: number | null;
+  durationValue?: number | null;
+  durationUnit?: "HOUR" | "DAY" | null;
+  freeCancellationHours?: number | null;
+  departureTimes?: string[] | null;
+  privateDiscountPercent?: number | null;
+  groupDiscountPercent?: number | null;
+  promotionStartsAt?: string | null;
+  promotionEndsAt?: string | null;
+  typePrices?: {
+    type: "PRIVATE_TOUR" | "GROUP_TOUR";
+    adultPrice?: string | number | null;
+    childPrice?: string | number | null;
+    infantPrice?: string | number | null;
+  }[];
+  categories?: {
+    isPrimary?: boolean;
+    category: {
+      id: string;
+      name: string;
+      slug: string;
+    };
+  }[];
+}
+
+type HomepageCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+};
+
+const TYPE_COLOR: Record<string, string> = {
+  PRIVATE_TOUR: "purple",
+  GROUP_TOUR: "cyan",
+};
+
+const TYPE_TEXT_COLOR: Record<string, string> = {
+  PRIVATE_TOUR: "#722ed1",
+  GROUP_TOUR: "#08979c",
+};
+
+const DEPARTURE_COLOR: Record<string, string> = {
+  Morning: "gold",
+  Afternoon: "geekblue",
+  Evening: "purple",
+};
+
+const CARD_LINE_STYLE = {
+  borderTop: "1px solid var(--ant-color-border)",
+};
+
+const vnd = (value: string | number | null | undefined) =>
+  `${Number(value ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} ₫`;
+
+/**
+ * The home page.
+ *
+ * The tours are fetched on the SERVER (app/page.tsx) and handed over as a
+ * prop: the HTML that Googlebot receives already lists every tour. Fetching
+ * them in an effect would render an empty page for the crawler.
+ */
+export default function HomePage({
+  tours: initialTours,
+  categories = [],
+  banners = [],
+}: {
+  tours: HomepageTour[];
+  categories?: HomepageCategory[];
+  banners?: HeroBanner[];
+}) {
+  const router = useRouter();
+  const tours = initialTours;
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [daysFilter, setDaysFilter] = useState("all");
+
+  const tourDays = (tour: HomepageTour) => {
+    if (tour.durationUnit === "HOUR") return 1;
+    const value = Number(tour.durationValue ?? tour.durationDays ?? 1);
+    return Number.isFinite(value) && value > 0 ? Math.ceil(value) : 1;
+  };
+
+  const visibleTours = tours.filter((tour) => {
+    const categoryMatch =
+      activeCategory === "all" ||
+      (tour.categories ?? []).some(
+        (link) => link.category?.slug === activeCategory,
+      );
+    if (!categoryMatch) return false;
+    if (daysFilter === "all") return true;
+    const days = tourDays(tour);
+    return daysFilter === "4" ? days >= 4 : days === Number(daysFilter);
+  });
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <PublicHeader />
+
+      <HeroBannerSlideshow banners={banners} />
+
+      <div className="home-filter-shell">
+        <div className="home-filter-box">
+          <div className="home-filter-header">
+            <div className="home-filter-intro">
+              <span className="home-filter-title">
+                <CompassOutlined /> Find your tour
+              </span>
+              <span className="home-filter-subtitle">
+                Filter by category and duration
+              </span>
+            </div>
+            <Select
+              className="home-filter-days"
+              value={daysFilter}
+              onChange={setDaysFilter}
+              suffixIcon={<ClockCircleOutlined />}
+              options={[
+                { value: "all", label: "Any duration" },
+                { value: "1", label: "1 day" },
+                { value: "2", label: "2 days" },
+                { value: "3", label: "3 days" },
+                { value: "4", label: "4+ days" },
+              ]}
+            />
+          </div>
+          {categories.length > 0 && (
+            <div className="home-filter-row">
+              <span className="home-filter-label">Category</span>
+              <div className="home-filter-chips">
+                <Button
+                  shape="round"
+                  type={activeCategory === "all" ? "primary" : "default"}
+                  onClick={() => setActiveCategory("all")}
+                >
+                  All tours
+                </Button>
+                {categories.map((category) => (
+                  <Button
+                    key={category.id}
+                    shape="round"
+                    type={activeCategory === category.slug ? "primary" : "default"}
+                    onClick={() => setActiveCategory(category.slug)}
+                  >
+                    {category.name}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Flex
+        flex="1"
+        justify="center"
+        style={{ padding: "0 24px 56px", width: "100%", maxWidth: 1280, margin: "0 auto" }}
+      >
+        {visibleTours.length === 0 ? (
+          <Empty
+            description={
+              activeCategory === "all" && daysFilter === "all"
+                ? "No tours available right now."
+                : "No tours match these filters."
+            }
+          />
+        ) : (
+          <Row
+            gutter={[16, 16]}
+            align="top"
+            style={{ width: "100%" }}
+          >
+            {visibleTours.map((tour, index) => {
+              const typePrices = tour.typePrices ?? [];
+              const priceOf = (type: string) => {
+                const match = typePrices.find((p) => p.type === type);
+                if (match) {
+                  return hasTypePrice(match) ? typeDisplayPrice(match) : 0;
+                }
+                return typePrices.length === 0 && type === tour.type
+                  ? Number(tour.adultPrice ?? 0) || 0
+                  : 0;
+              };
+              const privatePrice = priceOf("PRIVATE_TOUR");
+              const groupPrice = priceOf("GROUP_TOUR");
+              const fallbackType = tour.type ?? "PRIVATE_TOUR";
+              const offers = [
+                {
+                  type: "PRIVATE_TOUR",
+                  label: "Private",
+                  price: privatePrice,
+                  pct: discountFor(tour, "PRIVATE_TOUR"),
+                },
+                {
+                  type: "GROUP_TOUR",
+                  label: "Group",
+                  price: groupPrice,
+                  pct: discountFor(tour, "GROUP_TOUR"),
+                },
+              ]
+                .filter((o) => o.price > 0)
+                .map((o) => ({ ...o, promo: isTypePromoActive(tour, o.type) }));
+              if (offers.length === 0) {
+                offers.push({
+                  type: fallbackType,
+                  label: fallbackType === "GROUP_TOUR" ? "Group" : "Private",
+                  price: Number(tour.adultPrice ?? 0) || 0,
+                  pct: discountFor(tour, fallbackType),
+                  promo: isTypePromoActive(tour, fallbackType),
+                });
+              }
+              const promoOffers = offers.filter((o) => o.promo);
+              const promo = promoOffers.length > 0;
+              return (
+                <Col
+                  xs={24}
+                  sm={12}
+                  lg={8}
+                  xl={6}
+                  key={tour.id}
+                  style={{ display: "flex" }}
+                >
+                  <Card
+                    hoverable
+                    variant="borderless"
+                    style={{
+                      width: "100%",
+                      flex: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      overflow: "hidden",
+                      borderRadius: 16,
+                      border: promo
+                        ? "1px solid rgba(220,38,38,0.35)"
+                        : "1px solid var(--ant-color-border-secondary)",
+                      boxShadow: promo ? "0 8px 24px rgba(220,38,38,0.10)" : undefined,
+                      transition: "all 0.25s ease",
+                    }}
+                    styles={{
+                      body: {
+                        flex: 1,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                      },
+                    }}
+                    cover={
+                      <div style={{ position: "relative" }}>
+                        {tour.thumbnailUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={tour.thumbnailUrl}
+                            alt={tour.name}
+                            width={640}
+                            height={360}
+                            loading={index < 4 ? "eager" : "lazy"}
+                            fetchPriority={index < 2 ? "high" : "auto"}
+                            decoding="async"
+                            style={{ height: 180, width: "100%", objectFit: "cover", display: "block" }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              height: 180,
+                              width: "100%",
+                              background:
+                                "linear-gradient(135deg, rgba(34,211,238,0.15), rgba(59,130,246,0.15))",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <CompassOutlined style={{ fontSize: 40, color: "#94a3b8" }} />
+                          </div>
+                        )}
+                        {promo && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: 10,
+                              right: 10,
+                              zIndex: 2,
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "flex-end",
+                              gap: 6,
+                            }}
+                          >
+                            {promoOffers.map((offer) => (
+                              <div
+                                key={offer.type}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  padding: "3px 9px",
+                                  borderRadius: 999,
+                                  background:
+                                    "linear-gradient(135deg, #ef4444, #dc2626)",
+                                  color: "#fff",
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  lineHeight: 1.4,
+                                  boxShadow: "0 4px 14px rgba(220,38,38,0.45)",
+                                  border: "2px solid #fff",
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontSize: 9,
+                                    letterSpacing: 0.4,
+                                    textTransform: "uppercase",
+                                    opacity: 0.9,
+                                  }}
+                                >
+                                  {offer.label}
+                                </span>
+                                <span>-{offer.pct}%</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: 70,
+                            background: "linear-gradient(180deg, rgba(0,0,0,0.28), transparent)",
+                          }}
+                        />
+                      </div>
+                    }
+                    onClick={() => router.push(`/tour/${tour.slug || tour.id}`)}
+                  >
+                    <Flex
+                      justify="space-between"
+                      align="center"
+                      gap={8}
+                      style={{ height: 24, overflow: "hidden" }}
+                    >
+                      <Flex gap={4} align="center" style={{ minWidth: 0 }}>
+                        {offers.map((offer) => (
+                          <Tag
+                            key={offer.type}
+                            color={TYPE_COLOR[offer.type] ?? "blue"}
+                            style={{
+                              margin: 0,
+                              borderRadius: 999,
+                              fontWeight: 600,
+                            }}
+                          >
+                            {offer.label}
+                          </Tag>
+                        ))}
+                      </Flex>
+                    </Flex>
+                    <div style={CARD_LINE_STYLE} aria-hidden />
+                    <h2
+                      title={tour.name}
+                      style={{
+                        margin: 0,
+                        height: 44,
+                        fontSize: 16,
+                        fontWeight: 600,
+                        lineHeight: 1.35,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Link
+                        href={`/tour/${tour.slug || tour.id}`}
+                        style={{ color: "inherit" }}
+                      >
+                        {tour.name}
+                      </Link>
+                    </h2>
+
+                    <div style={CARD_LINE_STYLE} aria-hidden />
+
+                    <div
+                      style={
+                        promo
+                          ? {
+                              marginTop: 2,
+                              padding: "8px 10px",
+                              borderRadius: 12,
+                              border: "1px solid rgba(220,38,38,0.22)",
+                              background:
+                                "linear-gradient(120deg, rgba(220,38,38,0.06), rgba(234,179,8,0.08))",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 6,
+                            }
+                          : {
+                              height: 44,
+                              paddingTop: 4,
+                              display: "flex",
+                              flexDirection: "column",
+                              justifyContent: "space-between",
+                              overflow: "hidden",
+                            }
+                      }
+                    >
+                      {offers.map((offer, index) => (
+                        <div
+                          key={offer.type}
+                          style={
+                            promo && index > 0
+                              ? {
+                                  paddingTop: 6,
+                                  borderTop:
+                                    "1px dashed rgba(220,38,38,0.22)",
+                                }
+                              : undefined
+                          }
+                        >
+                          {promo ? (
+                            <>
+                              <Flex
+                                justify="space-between"
+                                align="center"
+                                gap={6}
+                                style={{ minWidth: 0 }}
+                              >
+                                <Flex align="center" gap={5}>
+                                  <span
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: 800,
+                                      letterSpacing: 0.4,
+                                      textTransform: "uppercase",
+                                      color:
+                                        TYPE_TEXT_COLOR[offer.type] ??
+                                        "var(--ant-color-text-secondary)",
+                                    }}
+                                  >
+                                    {offer.label} price
+                                  </span>
+                                  {offer.promo && (
+                                    <span
+                                      style={{
+                                        padding: "0 5px",
+                                        borderRadius: 999,
+                                        background: "#dc2626",
+                                        color: "#fff",
+                                        fontSize: 9,
+                                        fontWeight: 700,
+                                        lineHeight: "14px",
+                                      }}
+                                    >
+                                      -{offer.pct}%
+                                    </span>
+                                  )}
+                                </Flex>
+                                {offer.promo && (
+                                  <PromoCountdown
+                                    tour={tour}
+                                    compact
+                                    bare
+                                    showLabel={false}
+                                  />
+                                )}
+                              </Flex>
+                              <Flex
+                                align="baseline"
+                                gap={5}
+                                style={{ minWidth: 0, marginTop: 1 }}
+                              >
+                                {offer.promo && (
+                                  <Typography.Text
+                                    type="secondary"
+                                    delete
+                                    style={{
+                                      fontSize: 10,
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    {vnd(offer.price)}
+                                  </Typography.Text>
+                                )}
+                                <Typography.Text
+                                  strong
+                                  style={{
+                                    color: offer.promo
+                                      ? "#dc2626"
+                                      : "var(--ant-color-primary)",
+                                    fontWeight: 800,
+                                    fontSize: 14,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {vnd(
+                                    offer.promo
+                                      ? discountedPrice(offer.price, offer.pct)
+                                      : offer.price,
+                                  )}
+                                </Typography.Text>
+                                <Typography.Text
+                                  type="secondary"
+                                  style={{ fontSize: 10, whiteSpace: "nowrap" }}
+                                >
+                                  / person
+                                </Typography.Text>
+                              </Flex>
+                            </>
+                          ) : (
+                            <Flex
+                              justify="space-between"
+                              align="baseline"
+                              gap={8}
+                              style={{ minWidth: 0 }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 800,
+                                  letterSpacing: 0.4,
+                                  textTransform: "uppercase",
+                                  color:
+                                    TYPE_TEXT_COLOR[offer.type] ??
+                                    "var(--ant-color-text-secondary)",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {offer.label} price
+                              </span>
+                              <span
+                                style={{
+                                  display: "flex",
+                                  alignItems: "baseline",
+                                  gap: 4,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                <Typography.Text
+                                  strong
+                                  style={{
+                                    color:
+                                      TYPE_TEXT_COLOR[offer.type] ??
+                                      "var(--ant-color-primary)",
+                                    fontSize: 14,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {vnd(offer.price)}
+                                </Typography.Text>
+                                <Typography.Text
+                                  type="secondary"
+                                  style={{ fontSize: 10, whiteSpace: "nowrap" }}
+                                >
+                                  / person
+                                </Typography.Text>
+                              </span>
+                            </Flex>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={CARD_LINE_STYLE} aria-hidden />
+
+                    <Flex gap={12} wrap align="center">
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <ClockCircleOutlined /> {formatTourDuration(tour)}
+                      </Typography.Text>
+                      {formatFreeCancellation(tour.freeCancellationHours) && (
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          <SafetyCertificateOutlined />{" "}
+                          {formatFreeCancellation(tour.freeCancellationHours)}
+                        </Typography.Text>
+                      )}
+                    </Flex>
+
+                    {(tour.departureTimes ?? []).length > 0 && (
+                      <>
+                        <div style={CARD_LINE_STYLE} aria-hidden />
+                        <Flex vertical gap={4}>
+                          <Typography.Text
+                            type="secondary"
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              letterSpacing: 0.4,
+                              textTransform: "uppercase",
+                            }}
+                          >
+                            Departure
+                          </Typography.Text>
+                          <Flex gap={6} wrap align="center">
+                            {(tour.departureTimes ?? []).map((time) => (
+                              <Tag
+                                key={time}
+                                color={DEPARTURE_COLOR[departureLabel(time)] ?? "geekblue"}
+                                style={{ margin: 0, fontSize: 11 }}
+                              >
+                                {formatDepartureTime(time)}
+                              </Tag>
+                            ))}
+                          </Flex>
+                        </Flex>
+                      </>
+                    )}
+
+                    <div style={CARD_LINE_STYLE} aria-hidden />
+
+                    <Link
+                      href={`/tour/${tour.slug || tour.id}`}
+                      style={{ display: "block", marginTop: 4 }}
+                    >
+                      <Button
+                        type="primary"
+                        shape="round"
+                        block
+                        icon={<CalendarOutlined />}
+                        style={{
+                          fontWeight: 600,
+                          background: promo
+                            ? "linear-gradient(135deg, #ef4444, #dc2626)"
+                            : undefined,
+                          borderColor: promo ? "#dc2626" : undefined,
+                        }}
+                      >
+                        Book now
+                      </Button>
+                    </Link>
+                  </Card>
+                </Col>
+              );
+            })}
+          </Row>
+        )}
+      </Flex>
+
+      <PublicFooter />
+    </div>
+  );
+}
