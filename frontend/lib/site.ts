@@ -47,6 +47,7 @@ export type CompanyInfo = {
   youtubeUrl?: string | null;
   tiktokUrl?: string | null;
   instagramUrl?: string | null;
+  whatsappUrl?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 };

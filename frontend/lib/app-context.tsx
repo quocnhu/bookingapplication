@@ -52,6 +52,7 @@ export interface CompanyBrand {
   youtubeUrl?: string | null;
   tiktokUrl?: string | null;
   instagramUrl?: string | null;
+  whatsappUrl?: string | null;
 }
 
 interface AppContextValue {

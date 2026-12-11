@@ -5,22 +5,19 @@ import { useApp } from "@/lib/app-context";
 import { message } from "@/lib/antd-message";
 
 /**
- * Floating contact buttons. Links come from NEXT_PUBLIC_WHATSAPP_URL and
- * NEXT_PUBLIC_FACEBOOK_URL. When a link is missing the icon still shows
- * (so the design is visible) and clicking explains that it is not configured.
- * WhatsApp falls back to the company phone number from the company profile.
+ * Floating contact buttons. Links come from the company profile:
+ * WhatsApp link (or company phone) and the Facebook page. When a link is
+ * missing the icon still shows (so the design is visible) and clicking
+ * explains that it is not configured.
  */
 export default function PublicContactDock() {
   const { company } = useApp();
   const phoneDigits = company?.phone?.replace(/[^\d]/g, "") ?? "";
 
   const whatsappUrl =
-    process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() ||
+    company?.whatsappUrl?.trim() ||
     (phoneDigits ? `https://wa.me/${phoneDigits}` : "");
-  const facebookUrl =
-    process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() ||
-    company?.facebookUrl?.trim() ||
-    "";
+  const facebookUrl = company?.facebookUrl?.trim() || "";
 
   return (
     <div className="contact-dock" aria-label="Contact us">

@@ -17,6 +17,7 @@ import {
 import { message } from "@/lib/antd-message";
 import {
   BankOutlined,
+  ContactsOutlined,
   EnvironmentOutlined,
   FacebookOutlined,
   GlobalOutlined,
@@ -27,7 +28,9 @@ import {
   PictureOutlined,
   SafetyCertificateOutlined,
   SaveOutlined,
+  ShareAltOutlined,
   UploadOutlined,
+  WhatsAppOutlined,
   YoutubeOutlined,
 } from "@ant-design/icons";
 import { api, getErrorMessage } from "@/lib/api";
@@ -66,6 +69,7 @@ export default function CompanyProfilePage() {
           youtubeUrl: p.youtubeUrl ?? "",
           tiktokUrl: p.tiktokUrl ?? "",
           instagramUrl: p.instagramUrl ?? "",
+          whatsappUrl: p.whatsappUrl ?? "",
           rootLatitude: p.rootLatitude ?? undefined,
           rootLongitude: p.rootLongitude ?? undefined,
         });
@@ -162,6 +166,7 @@ export default function CompanyProfilePage() {
             youtubeUrl: "",
             tiktokUrl: "",
             instagramUrl: "",
+            whatsappUrl: "",
           }}
           onValuesChange={() => setDirty(true)}
         >
@@ -273,70 +278,117 @@ export default function CompanyProfilePage() {
                 <Input prefix={<GlobalOutlined />} placeholder="https://..." />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="tripadvisorUrl"
-                label="TripAdvisor link"
-                extra="Shown in the public footer so tourists can read your reviews."
-                rules={[{ type: "url", message: "Please enter a valid URL" }]}
-              >
-                <Input
-                  prefix={<LinkOutlined />}
-                  placeholder="https://www.tripadvisor.com/..."
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="facebookUrl"
-                label="Facebook page"
-                extra="Shown as a follow icon in the public navbar and footer."
-                rules={[{ type: "url", message: "Please enter a valid URL" }]}
-              >
-                <Input
-                  prefix={<FacebookOutlined />}
-                  placeholder="https://www.facebook.com/..."
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="youtubeUrl"
-                label="YouTube channel"
-                extra="Shown as a follow icon in the public navbar and footer."
-                rules={[{ type: "url", message: "Please enter a valid URL" }]}
-              >
-                <Input
-                  prefix={<YoutubeOutlined />}
-                  placeholder="https://www.youtube.com/@..."
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="tiktokUrl"
-                label="TikTok profile"
-                extra="Shown as a follow icon in the public navbar and footer."
-                rules={[{ type: "url", message: "Please enter a valid URL" }]}
-              >
-                <Input
-                  prefix={<TikTokIcon />}
-                  placeholder="https://www.tiktok.com/@..."
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="instagramUrl"
-                label="Instagram profile"
-                extra="Shown as a follow icon in the public navbar and footer."
-                rules={[{ type: "url", message: "Please enter a valid URL" }]}
-              >
-                <Input
-                  prefix={<InstagramOutlined />}
-                  placeholder="https://www.instagram.com/..."
-                />
-              </Form.Item>
+            <Col xs={24}>
+              <Row gutter={[16, 16]}>
+                <Col xs={24} lg={12}>
+                  <Card
+                    size="small"
+                    className="company-link-group company-link-group--media"
+                    title={
+                      <Space>
+                        <ShareAltOutlined style={{ color: "#38bdf8" }} />
+                        <span>Media links</span>
+                      </Space>
+                    }
+                    extra="Navbar & footer"
+                    styles={{ body: { padding: 16 } }}
+                  >
+                    <Row gutter={16}>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          name="facebookUrl"
+                          label="Facebook page"
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<FacebookOutlined />}
+                            placeholder="https://www.facebook.com/..."
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          name="youtubeUrl"
+                          label="YouTube channel"
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<YoutubeOutlined />}
+                            placeholder="https://www.youtube.com/@..."
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          name="tiktokUrl"
+                          label="TikTok profile"
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<TikTokIcon />}
+                            placeholder="https://www.tiktok.com/@..."
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          name="instagramUrl"
+                          label="Instagram profile"
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<InstagramOutlined />}
+                            placeholder="https://www.instagram.com/..."
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </Card>
+                </Col>
+                <Col xs={24} lg={12}>
+                  <Card
+                    size="small"
+                    className="company-link-group company-link-group--contact"
+                    title={
+                      <Space>
+                        <ContactsOutlined style={{ color: "#fb923c" }} />
+                        <span>Contact links</span>
+                      </Space>
+                    }
+                    extra="Footer & floating chat"
+                    styles={{ body: { padding: 16 } }}
+                  >
+                    <Row gutter={16}>
+                      <Col xs={24}>
+                        <Form.Item
+                          name="tripadvisorUrl"
+                          label="TripAdvisor link"
+                          extra="Shown in the public footer so tourists can read your reviews."
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<LinkOutlined />}
+                            placeholder="https://www.tripadvisor.com/..."
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24}>
+                        <Form.Item
+                          name="whatsappUrl"
+                          label="WhatsApp link"
+                          extra="Used by the floating WhatsApp contact button. Leave empty to use the company phone number."
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<WhatsAppOutlined />}
+                            placeholder="https://wa.me/84862120924"
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </Card>
+                </Col>
+              </Row>
             </Col>
             <Col xs={24}>
               <Form.Item
