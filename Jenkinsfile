@@ -133,7 +133,7 @@ pipeline {
 
   post {
     always {
-      echo "booking-app-ci #${env.BUILD_NUMBER} finished: ${currentBuild.currentResult}"
+      echo "${env.JOB_NAME} #${env.BUILD_NUMBER} finished: ${currentBuild.currentResult}"
     }
     failure {
       echo 'Application pipeline failed. The previous containers remain running unless the deploy stage completed.'
