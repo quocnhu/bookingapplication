@@ -172,7 +172,7 @@ export type PublicAboutContent = {
 const cachedAbout = unstable_cache(
   async () => getJson<PublicAboutContent>("/about/public"),
   ["public-about"],
-  { revalidate: 15 },
+  { revalidate: 5 },
 );
 
 const cachedTourCategories = unstable_cache(

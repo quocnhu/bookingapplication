@@ -199,39 +199,60 @@ export default function AboutPageManager() {
     if (canManage) void load();
   }, [canManage, load]);
 
-  const save = async () => {
+  const buildPayload = (overrides?: {
+    page?: AboutPageContent;
+    slides?: AboutSlide[];
+    modules?: AboutModule[];
+  }) => {
+    const nextPage = overrides?.page ?? page;
+    const nextSlides = overrides?.slides ?? slides;
+    const nextModules = overrides?.modules ?? modules;
+    return {
+      page: {
+        tagline: nextPage.tagline.trim() || null,
+        intro: nextPage.intro || null,
+        bannerUrl: nextPage.bannerUrl || null,
+      },
+      slides: nextSlides.map((slide, index) => ({
+        kind: slide.kind,
+        url: slide.url || null,
+        title: slide.title.trim() || null,
+        caption: slide.caption.trim() || null,
+        sortOrder: (index + 1) * 10,
+        isActive: slide.isActive,
+      })),
+      modules: nextModules.map((module, index) => ({
+        icon: module.icon.trim() || null,
+        title: module.title.trim() || "Untitled module",
+        body: module.body || null,
+        sortOrder: (index + 1) * 10,
+        isActive: module.isActive,
+      })),
+    };
+  };
+
+  const persist = async (
+    overrides: {
+      page?: AboutPageContent;
+      slides?: AboutSlide[];
+      modules?: AboutModule[];
+    },
+    successMessage?: string,
+  ) => {
     setSaving(true);
     try {
-      await api.put("/about", {
-        page: {
-          tagline: page.tagline.trim() || null,
-          intro: page.intro || null,
-          bannerUrl: page.bannerUrl || null,
-        },
-        slides: slides.map((slide, index) => ({
-          kind: slide.kind,
-          url: slide.url || null,
-          title: slide.title.trim() || null,
-          caption: slide.caption.trim() || null,
-          sortOrder: (index + 1) * 10,
-          isActive: slide.isActive,
-        })),
-        modules: modules.map((module, index) => ({
-          icon: module.icon.trim() || null,
-          title: module.title.trim() || "Untitled module",
-          body: module.body || null,
-          sortOrder: (index + 1) * 10,
-          isActive: module.isActive,
-        })),
-      });
-      message.success("About page saved");
+      await api.put("/about", buildPayload(overrides));
+      if (successMessage) message.success(successMessage);
       await load();
     } catch (e) {
       message.error(getErrorMessage(e, "Failed to save the about page"));
+      await load();
     } finally {
       setSaving(false);
     }
   };
+
+  const save = () => persist({}, "About page saved");
 
   const uploadImage = async (file: File): Promise<string> => {
     const data = new FormData();
@@ -246,13 +267,26 @@ export default function AboutPageManager() {
     setUploading(true);
     try {
       const url = await uploadImage(file);
-      setPage((current) => ({ ...current, bannerUrl: url }));
-      message.success("Banner uploaded — click Save to publish");
+      const nextPage = { ...page, bannerUrl: url };
+      setPage(nextPage);
+      await persist({ page: nextPage }, "Banner updated");
     } catch (e) {
       message.error(getErrorMessage(e, "Failed to upload banner"));
     } finally {
       setUploading(false);
     }
+  };
+
+  const removeBanner = async () => {
+    const nextPage = { ...page, bannerUrl: "" };
+    setPage(nextPage);
+    await persist({ page: nextPage }, "Banner removed");
+  };
+
+  const removeSlide = async (index: number) => {
+    const nextSlides = slides.filter((_, slideIndex) => slideIndex !== index);
+    setSlides(nextSlides);
+    await persist({ slides: nextSlides }, "Picture removed");
   };
 
   const uploadPictures = async (file: File) => {
@@ -407,9 +441,7 @@ export default function AboutPageManager() {
                       type="text"
                       danger
                       size="small"
-                      onClick={() =>
-                        setPage((current) => ({ ...current, bannerUrl: "" }))
-                      }
+                      onClick={() => void removeBanner()}
                     >
                       Remove banner
                     </Button>
@@ -656,11 +688,7 @@ export default function AboutPageManager() {
                           type="text"
                           danger
                           icon={<DeleteOutlined />}
-                          onClick={() =>
-                            setSlides((current) =>
-                              current.filter((_, slideIndex) => slideIndex !== index),
-                            )
-                          }
+                          onClick={() => void removeSlide(index)}
                         />
                       </Space>
                     </Flex>
