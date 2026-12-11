@@ -414,6 +414,7 @@ model CompanyProfile {
   youtubeUrl      String?
   tiktokUrl       String?
   instagramUrl    String?
+  whatsappUrl     String? // WhatsApp chat link used by the floating contact button
   rootLatitude    Float? // Depot coordinate — used to calculate pickup distance
   rootLongitude   Float?
   createdAt       DateTime @default(now())

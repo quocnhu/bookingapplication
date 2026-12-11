@@ -3,6 +3,7 @@ ALTER TABLE "CompanyProfile" ADD COLUMN "facebookUrl" TEXT;
 ALTER TABLE "CompanyProfile" ADD COLUMN "youtubeUrl" TEXT;
 ALTER TABLE "CompanyProfile" ADD COLUMN "tiktokUrl" TEXT;
 ALTER TABLE "CompanyProfile" ADD COLUMN "instagramUrl" TEXT;
+ALTER TABLE "CompanyProfile" ADD COLUMN "whatsappUrl" TEXT;
 
 -- The generic landing-section draft is replaced by the dedicated About page
 -- content model (page copy + slideshow + modules).

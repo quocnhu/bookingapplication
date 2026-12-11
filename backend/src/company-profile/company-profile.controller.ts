@@ -45,6 +45,7 @@ export class CompanyProfileController {
       youtubeUrl: profile.youtubeUrl,
       tiktokUrl: profile.tiktokUrl,
       instagramUrl: profile.instagramUrl,
+      whatsappUrl: profile.whatsappUrl,
       latitude: profile.rootLatitude,
       longitude: profile.rootLongitude,
     };

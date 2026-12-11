@@ -61,6 +61,11 @@ export class UpdateCompanyProfileDto {
   instagramUrl?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  whatsappUrl?: string;
+
+  @IsOptional()
   @IsNumber()
   @Min(-90)
   @Max(90)
