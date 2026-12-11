@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import sharp from 'sharp';
 import { PrismaService } from '@/prisma/prisma.service';
@@ -17,11 +18,51 @@ import { UpdateAboutDto } from './dto/about.dto';
 
 @Injectable()
 export class AboutService {
+  private readonly logger = new Logger(AboutService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     @Inject(STORAGE) private readonly storage: FileStorage,
   ) {}
+
+  private mediaKey(url?: string | null): string | null {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url, 'http://local');
+      const marker = '/uploads/';
+      const index = parsed.pathname.indexOf(marker);
+      if (index < 0) return null;
+      const key = decodeURIComponent(
+        parsed.pathname.slice(index + marker.length),
+      );
+      return key.startsWith('about/') ? key : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async removeOrphanMedia(after: {
+    page: { bannerUrl: string | null } | null;
+    slides: { url: string | null }[];
+  }) {
+    const referenced = new Set(
+      [after.page?.bannerUrl, ...after.slides.map((slide) => slide.url)]
+        .map((url) => this.mediaKey(url))
+        .filter((key): key is string => Boolean(key)),
+    );
+    const files = await this.storage.list('about');
+    for (const file of files) {
+      if (referenced.has(file.key)) continue;
+      try {
+        await this.storage.remove(file.key);
+      } catch (error) {
+        this.logger.warn(
+          `Could not remove unused about media ${file.key}: ${(error as Error).message}`,
+        );
+      }
+    }
+  }
 
   private async load(activeOnly: boolean) {
     const [page, slides, modules] = await Promise.all([
@@ -96,6 +137,7 @@ export class AboutService {
     });
 
     const after = await this.getAll();
+    await this.removeOrphanMedia(after);
     await this.auditService.log({
       entityType: 'AboutPage',
       entityId: 'default',
