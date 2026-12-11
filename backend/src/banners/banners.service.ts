@@ -29,6 +29,15 @@ export class BannersService {
     return this.prisma.banner.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        imageUrl: true,
+        title: true,
+        sortOrder: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
   }
 
@@ -132,6 +141,59 @@ export class BannersService {
     );
 
     return this.listAll();
+  }
+
+  /**
+   * Import pictures that exist in the `banners/` storage folder but have no
+   * Banner row yet. Useful when files were copied into the uploads volume
+   * directly instead of using the admin upload button.
+   */
+  async syncFolder(changedBy: string) {
+    const files = await this.storage.list('banners');
+    const imageFiles = files
+      .filter((file) => /\.(webp|png|jpe?g|gif|avif)$/i.test(file.key))
+      .sort((a, b) => a.key.localeCompare(b.key));
+    const existing = await this.prisma.banner.findMany({
+      select: { storageKey: true },
+    });
+    const existingKeys = new Set(existing.map((banner) => banner.storageKey));
+    const missing = imageFiles.filter((file) => !existingKeys.has(file.key));
+
+    if (missing.length === 0) {
+      return { imported: 0, banners: await this.listAll() };
+    }
+
+    const aggregate = await this.prisma.banner.aggregate({
+      _max: { sortOrder: true },
+    });
+    let sortOrder = (aggregate._max.sortOrder ?? -1) + 1;
+
+    const created = await this.prisma.$transaction(
+      missing.map((file) =>
+        this.prisma.banner.create({
+          data: {
+            imageUrl: file.url,
+            storageKey: file.key,
+            title: null,
+            sortOrder: sortOrder++,
+            isActive: true,
+          },
+        }),
+      ),
+    );
+
+    await this.auditService.log({
+      entityType: 'Banner',
+      entityId: 'folder-sync',
+      action: 'SYNC_FOLDER',
+      afterData: {
+        imported: created.length,
+        storageKeys: created.map((banner) => banner.storageKey),
+      },
+      changedBy,
+    });
+
+    return { imported: created.length, banners: await this.listAll() };
   }
 
   async remove(id: string, changedBy: string) {

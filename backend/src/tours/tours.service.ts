@@ -533,7 +533,6 @@ export class ToursService {
     return files.map((f, index) => ({
       id: f.key.split('/').pop()!, // filename = id
       url: f.url,
-      storageKey: f.key,
       sortIndex: index,
     }));
   }

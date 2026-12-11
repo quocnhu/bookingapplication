@@ -41,6 +41,26 @@ export class UpdateCompanyProfileDto {
   tripadvisorUrl?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  facebookUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  youtubeUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  tiktokUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  instagramUrl?: string;
+
+  @IsOptional()
   @IsNumber()
   @Min(-90)
   @Max(90)

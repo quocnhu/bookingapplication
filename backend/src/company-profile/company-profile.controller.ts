@@ -41,6 +41,10 @@ export class CompanyProfileController {
       email: profile.email,
       website: profile.website,
       tripadvisorUrl: profile.tripadvisorUrl,
+      facebookUrl: profile.facebookUrl,
+      youtubeUrl: profile.youtubeUrl,
+      tiktokUrl: profile.tiktokUrl,
+      instagramUrl: profile.instagramUrl,
       latitude: profile.rootLatitude,
       longitude: profile.rootLongitude,
     };

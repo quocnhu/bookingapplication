@@ -1,11 +1,13 @@
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { FileStorage, StorageEntry } from './storage.types';
+import { publicUploadsBase } from './storage.config';
 
 export interface S3StorageConfig {
   bucket: string;
@@ -29,15 +31,11 @@ export class S3Storage implements FileStorage {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly region: string;
-  private readonly publicBase?: string;
 
   constructor(config: S3StorageConfig) {
     this.driver = config.driver ?? 's3';
     this.bucket = config.bucket;
     this.region = config.region || 'us-east-1';
-    this.publicBase = config.publicUrl
-      ? config.publicUrl.replace(/\/+$/, '')
-      : undefined;
     this.client = new S3Client({
       region: this.region,
       endpoint: config.endpoint || undefined,
@@ -68,6 +66,23 @@ export class S3Storage implements FileStorage {
     await this.client.send(
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
+  }
+
+  async read(key: string) {
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      const body = res.Body as { transformToByteArray?: () => Promise<Uint8Array> } | undefined;
+      const bytes = await body?.transformToByteArray?.();
+      if (!bytes) return null;
+      return {
+        buffer: Buffer.from(bytes),
+        contentType: res.ContentType,
+      };
+    } catch {
+      return null;
+    }
   }
 
   async list(prefix: string): Promise<StorageEntry[]> {
@@ -104,7 +119,8 @@ export class S3Storage implements FileStorage {
   }
 
   url(key: string) {
-    if (this.publicBase) return `${this.publicBase}/${key}`;
-    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+    // Always expose the application media proxy, never the bucket URL. This
+    // keeps cloud storage private and lets hotlink/headers apply to every driver.
+    return `${publicUploadsBase()}/${key}`;
   }
 }

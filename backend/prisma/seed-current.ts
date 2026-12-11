@@ -209,6 +209,16 @@ const PERMISSIONS: SeedPermission[] = [
     "group": "System"
   },
   {
+    "code": "banner.manage",
+    "name": "Manage website banners",
+    "group": "Company"
+  },
+  {
+    "code": "about.manage",
+    "name": "Manage about page content",
+    "group": "Company"
+  },
+  {
     "code": "booking.create",
     "name": "Create booking",
     "group": "Booking"
@@ -413,6 +423,8 @@ const ROLES: SeedRole[] = [
       "assignment.tour-report.submit",
       "company.read",
       "company.update",
+      "banner.manage",
+      "about.manage",
       "tour.create",
       "tour.update",
       "tour.delete",

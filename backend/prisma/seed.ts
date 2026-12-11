@@ -123,6 +123,12 @@ const DEFAULT_PERMISSIONS: Array<{
   },
   { code: 'company.read', name: 'View company profile', group: 'Company' },
   { code: 'company.update', name: 'Update company profile', group: 'Company' },
+  { code: 'banner.manage', name: 'Manage website banners', group: 'Company' },
+  {
+    code: 'about.manage',
+    name: 'Manage about page content',
+    group: 'Company',
+  },
   { code: 'tour.create', name: 'Create tour', group: 'Tour' },
   { code: 'tour.update', name: 'Edit tour', group: 'Tour' },
   { code: 'tour.delete', name: 'Delete tour', group: 'Tour' },
@@ -235,6 +241,62 @@ const DEFAULT_SETTLEMENT_CATEGORIES: Array<{
   { code: 'TOLL_FEE', name: 'Phí cầu đường', flowType: FeeFlowType.PAY_MONEY },
   { code: 'FUEL', name: 'Nhiên liệu', flowType: FeeFlowType.PAY_MONEY },
   { code: 'OTHERS', name: 'Khác', flowType: FeeFlowType.PAY_MONEY },
+];
+
+const DEFAULT_ABOUT_PAGE = {
+  id: 'default',
+  tagline: 'Journeys you’ll remember · Since 2012',
+  intro:
+    '<p>Hana Tourist is a local travel team based in Ho Chi Minh City. We design day trips, private tours and multi-day journeys across Vietnam — from the Cu Chi tunnels and Mekong Delta to Ha Long Bay and Hoi An.</p><p>Our promise is simple: small groups, honest prices, and guides who treat every trip like hosting a friend.</p>',
+  bannerUrl: null,
+};
+
+const DEFAULT_ABOUT_SLIDES = [
+  {
+    kind: 'certificate',
+    title: 'Business License',
+    caption: 'Licensed travel agency',
+    sortOrder: 10,
+    isActive: true,
+  },
+  {
+    kind: 'certificate',
+    title: 'Tour Operator Certificate',
+    caption: 'Vietnam tourism authority',
+    sortOrder: 20,
+    isActive: true,
+  },
+];
+
+const DEFAULT_ABOUT_MODULES = [
+  {
+    icon: '🧳',
+    title: 'What we do',
+    body: '<p><b>Tour packages</b><br>Domestic and international tours with flights, hotels, meals and guides.</p><p><b>Tailor-made trips</b><br>Honeymoons, family holidays and private journeys designed with you.</p><p><b>Group &amp; corporate travel</b><br>Team building, incentive trips and school excursions.</p>',
+    sortOrder: 10,
+    isActive: true,
+  },
+  {
+    icon: '🎯',
+    title: 'Our mission',
+    body: '<p>To make travel easy, safe and meaningful for everyone. We start every plan with a conversation about what you really want to see and feel.</p>',
+    sortOrder: 20,
+    isActive: true,
+  },
+  {
+    icon: '⭐',
+    title: 'Why travelers choose us',
+    body: '<ul><li><b>12+ years</b> of experience, 25,000+ happy travelers</li><li><b>Local experts</b> who know each destination</li><li><b>Clear pricing</b> with a written quote before you pay</li><li><b>24/7 support</b> before, during and after your trip</li></ul>',
+    sortOrder: 30,
+    isActive: true,
+  },
+  {
+    icon: '📞',
+    title: 'Contact us',
+    body: '<p>📍 20 Nguyen Huu Hao, Quan 4, Ho Chi Minh City</p><p>📞 +84862120924</p><p>✉️ hello@sunshine-travel.vn</p><p>🕘 Mon–Sat, 8:00–18:00</p>',
+    sortOrder: 40,
+    isActive: true,
+  },
 ];
 
 interface TourSeed {
@@ -854,6 +916,21 @@ async function main() {
   console.log(
     `✅ Seeded ${DEFAULT_SETTLEMENT_CATEGORIES.length} settlement categories`,
   );
+
+  // 1c. Default about-page content (never overwrite an edited page)
+  const existingAbout = await prisma.aboutPage.findUnique({
+    where: { id: 'default' },
+  });
+  if (!existingAbout) {
+    await prisma.aboutPage.create({ data: DEFAULT_ABOUT_PAGE });
+    await prisma.aboutSlide.createMany({ data: DEFAULT_ABOUT_SLIDES });
+    await prisma.aboutModule.createMany({ data: DEFAULT_ABOUT_MODULES });
+    console.log(
+      `✅ Seeded about page (${DEFAULT_ABOUT_SLIDES.length} slides, ${DEFAULT_ABOUT_MODULES.length} modules)`,
+    );
+  } else {
+    console.log('✅ About page: existing content kept');
+  }
 
   // 2. ADMIN system role (grants every permission)
   const adminRole = await prisma.role.upsert({

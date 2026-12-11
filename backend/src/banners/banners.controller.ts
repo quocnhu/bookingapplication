@@ -31,13 +31,20 @@ export class BannersController {
 
   /** Admin: every picture, including hidden ones. */
   @Get('all')
-  @Permissions('company.update')
+  @Permissions('banner.manage')
   listAll() {
     return this.bannersService.listAll();
   }
 
+  /** Import pictures already present in the storage folder. */
+  @Post('sync-folder')
+  @Permissions('banner.manage')
+  syncFolder(@CurrentUser() user: AuthenticatedUser) {
+    return this.bannersService.syncFolder(user.id);
+  }
+
   @Post()
-  @Permissions('company.update')
+  @Permissions('banner.manage')
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -53,13 +60,13 @@ export class BannersController {
   }
 
   @Put('reorder')
-  @Permissions('company.update')
+  @Permissions('banner.manage')
   reorder(@Body() dto: ReorderBannersDto) {
     return this.bannersService.reorder(dto);
   }
 
   @Put(':id')
-  @Permissions('company.update')
+  @Permissions('banner.manage')
   update(
     @Param('id') id: string,
     @Body() dto: UpdateBannerDto,
@@ -69,7 +76,7 @@ export class BannersController {
   }
 
   @Delete(':id')
-  @Permissions('company.update')
+  @Permissions('banner.manage')
   remove(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.bannersService.remove(id, user.id);
   }

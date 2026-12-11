@@ -37,6 +37,15 @@ export class LocalStorage implements FileStorage {
     }
   }
 
+  async read(key: string) {
+    try {
+      const buffer = await fsp.readFile(this.resolveSafe(key));
+      return { buffer };
+    } catch {
+      return null;
+    }
+  }
+
   async list(prefix: string): Promise<StorageEntry[]> {
     const dir = this.resolveSafe(prefix);
     let entries: import('fs').Dirent[];

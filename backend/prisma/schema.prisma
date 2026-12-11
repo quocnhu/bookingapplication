@@ -410,6 +410,10 @@ model CompanyProfile {
   taxId           String?
   website         String?
   tripadvisorUrl  String? // public TripAdvisor page linked from the footer
+  facebookUrl     String? // social profiles linked from the public navbar/footer
+  youtubeUrl      String?
+  tiktokUrl       String?
+  instagramUrl    String?
   rootLatitude    Float? // Depot coordinate — used to calculate pickup distance
   rootLongitude   Float?
   createdAt       DateTime @default(now())
@@ -428,6 +432,46 @@ model Banner {
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  @@index([sortOrder])
+  @@index([isActive])
+}
+
+// ─── ABOUT PAGE CONTENT ──────────────────────────────────────────────────────
+// Singleton About page + its editable slideshow and content modules.
+
+model AboutPage {
+  id        String   @id @default("default")
+  tagline   String?
+  intro     String? // rich-text HTML
+  bannerUrl String? // cover image
+  updatedAt DateTime @updatedAt
+}
+
+model AboutSlide {
+  id        String   @id @default(uuid())
+  kind      String   @default("image") // "image" | "certificate"
+  url       String? // image URL for image slides
+  title     String? // caption / certificate name
+  caption   String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sortOrder])
+  @@index([isActive])
+}
+
+model AboutModule {
+  id        String   @id @default(uuid())
+  icon      String? // emoji or short symbol
+  title     String
+  body      String? // rich-text HTML
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([sortOrder])
   @@index([isActive])

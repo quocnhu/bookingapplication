@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
-import { ServeStaticModule } from '@nestjs/serve-static';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './prisma/prisma.module';
@@ -21,6 +20,7 @@ import { BookingModule } from './booking/booking.module';
 import { AssignmentsModule } from './assignments/assignments.module';
 import { CompanyProfileModule } from './company-profile/company-profile.module';
 import { BannersModule } from './banners/banners.module';
+import { AboutModule } from './about/about.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { IngestionModule } from './ingestion/ingestion.module';
@@ -28,7 +28,7 @@ import { RawDataModule } from './raw-data/raw-data.module';
 import { ParsingModule } from './parsing/parsing.module';
 import { QueuesModule } from './queues/queues.module';
 import { DriveModule } from './drive/drive.module';
-import { StorageModule, uploadRootPath } from './storage';
+import { StorageModule } from './storage';
 import { NotificationsModule } from './notifications/notifications.module';
 import { LeavesModule } from './leaves/leaves.module';
 import { CoordinatesModule } from './coordinates/coordinates.module';
@@ -64,6 +64,7 @@ import { SystemClockModule } from './common/system-clock/system-clock.module';
     AssignmentsModule,
     CompanyProfileModule,
     BannersModule,
+    AboutModule,
     AuditLogsModule,
     DashboardModule,
     IngestionModule,
@@ -84,10 +85,6 @@ import { SystemClockModule } from './common/system-clock/system-clock.module';
     GuideHoldsModule,
     HotelsModule,
     SystemClockModule,
-    ServeStaticModule.forRoot({
-      rootPath: uploadRootPath(),
-      serveRoot: '/uploads',
-    }),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard }, // runs first: authenticate + attach req.user

@@ -5,6 +5,11 @@ export interface StorageEntry {
   url: string;
 }
 
+export interface StorageFile {
+  buffer: Buffer;
+  contentType?: string;
+}
+
 export interface FileStorage {
   readonly driver: 'local' | 's3' | 'supabase';
 
@@ -15,6 +20,8 @@ export interface FileStorage {
   ): Promise<{ key: string; url: string }>;
 
   remove(key: string): Promise<void>;
+
+  read(key: string): Promise<StorageFile | null>;
 
   url(key: string): string;
 
