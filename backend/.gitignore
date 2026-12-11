@@ -16,3 +16,5 @@ coverage
 
 # Service account credentials
 google-service-account.json
+credentials.txt
+credential.txt

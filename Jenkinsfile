@@ -5,6 +5,7 @@ pipeline {
     DOCKERHUB_USER = 'nquocnhu95it'
     DOCKERHUB_BACKEND_REPO = 'booking-backend'
     DOCKERHUB_FRONTEND_REPO = 'booking-frontend'
+    KEEP_IMAGE_VERSIONS = '3'
   }
 
   options {
@@ -54,25 +55,25 @@ pipeline {
 
     stage('Test backend') {
       steps {
-        sh './booking-infra/scripts/ci/test.sh backend'
+        sh './scripts/ci/test.sh backend'
       }
     }
 
     stage('Test frontend') {
       steps {
-        sh './booking-infra/scripts/ci/test.sh frontend'
+        sh './scripts/ci/test.sh frontend'
       }
     }
 
     stage('Build backend image') {
       steps {
-        sh './booking-infra/scripts/ci/build.sh backend'
+        sh './scripts/ci/build.sh backend'
       }
     }
 
     stage('Build frontend image') {
       steps {
-        sh './booking-infra/scripts/ci/build.sh frontend'
+        sh './scripts/ci/build.sh frontend'
       }
     }
 
@@ -81,8 +82,8 @@ pipeline {
         withCredentials([
           string(credentialsId: 'dockerhub-token', variable: 'DOCKERHUB_TOKEN')
         ]) {
-          sh './booking-infra/scripts/ci/push.sh backend'
-          sh './booking-infra/scripts/ci/push.sh frontend'
+          sh './scripts/ci/push.sh backend'
+          sh './scripts/ci/push.sh frontend'
         }
       }
     }
@@ -93,26 +94,26 @@ pipeline {
           file(credentialsId: 'booking-backend-env', variable: 'BACKEND_ENV_FILE'),
           file(credentialsId: 'booking-google-service-account', variable: 'GOOGLE_SA_FILE')
         ]) {
-          sh './booking-infra/scripts/ci/prepare-secrets.sh backend'
+          sh './scripts/ci/prepare-secrets.sh backend'
         }
       }
     }
 
     stage('Migrate database') {
       steps {
-        sh './booking-infra/scripts/ci/migrate.sh'
+        sh './scripts/ci/migrate.sh'
       }
     }
 
     stage('Deploy application') {
       steps {
-        sh './booking-infra/scripts/ci/deploy.sh'
+        sh './scripts/ci/deploy.sh'
       }
     }
 
     stage('Smoke test') {
       steps {
-        sh './booking-infra/scripts/ci/smoke-test.sh all'
+        sh './scripts/ci/smoke-test.sh all'
       }
     }
 
@@ -121,7 +122,7 @@ pipeline {
         withCredentials([
           string(credentialsId: 'dockerhub-token', variable: 'DOCKERHUB_TOKEN')
         ]) {
-          sh './booking-infra/scripts/ci/retention.sh all'
+          sh './scripts/ci/retention.sh all'
         }
       }
     }

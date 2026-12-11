@@ -1,3 +1,5 @@
+# Application stack: backend + frontend only.
+# PostgreSQL, Redis, nginx, certbot and db-init live in booking-infra/compose.yaml.
 name: booking-app
 
 services:
@@ -14,7 +16,7 @@ services:
       DOTENV_CONFIG_PATH: /run/secrets/app_env
     volumes:
       - booking_uploads:/app/uploads
-      - ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required (outside the repository)}/backend:/app/secrets:ro
+      - ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/application:/app/secrets:ro
     expose:
       - "4000"
     networks:
@@ -37,9 +39,11 @@ services:
       NODE_ENV: production
       PORT: "3000"
       TZ: Asia/Ho_Chi_Minh
-      # Server-side fetches go directly to the backend. Browser-side calls
-      # use the baked NEXT_PUBLIC_API_URL=https://<domain>/api.
+      # Server-side fetches inside the frontend container go directly to the
+      # backend service. Browser-side NEXT_PUBLIC_* values are baked into the
+      # image at build time by scripts/ci/build.sh, not set here.
       API_URL: http://backend:4000/api
+
     expose:
       - "3000"
     networks:
@@ -70,4 +74,4 @@ volumes:
 
 secrets:
   app_env:
-    file: ${BOOKING_SECRETS_DIR:?BOOKING_SECRETS_DIR is required (outside the repository)}/backend/app.env
+    file: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/application/app.env
