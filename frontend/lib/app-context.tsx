@@ -48,6 +48,10 @@ export interface CompanyBrand {
   email?: string | null;
   website?: string | null;
   tripadvisorUrl?: string | null;
+  facebookUrl?: string | null;
+  youtubeUrl?: string | null;
+  tiktokUrl?: string | null;
+  instagramUrl?: string | null;
 }
 
 interface AppContextValue {

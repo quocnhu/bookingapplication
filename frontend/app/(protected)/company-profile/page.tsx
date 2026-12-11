@@ -18,19 +18,22 @@ import { message } from "@/lib/antd-message";
 import {
   BankOutlined,
   EnvironmentOutlined,
+  FacebookOutlined,
   GlobalOutlined,
+  InstagramOutlined,
   LoadingOutlined,
   LinkOutlined,
   MailOutlined,
-  PhoneOutlined,
   PictureOutlined,
   SafetyCertificateOutlined,
   SaveOutlined,
   UploadOutlined,
+  YoutubeOutlined,
 } from "@ant-design/icons";
 import { api, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import PhoneInput from "@/components/phone-input";
+import { TikTokIcon } from "@/components/social-links";
 
 const { Text } = Typography;
 
@@ -59,6 +62,10 @@ export default function CompanyProfilePage() {
           taxId: p.taxId ?? "",
           website: p.website ?? "",
           tripadvisorUrl: p.tripadvisorUrl ?? "",
+          facebookUrl: p.facebookUrl ?? "",
+          youtubeUrl: p.youtubeUrl ?? "",
+          tiktokUrl: p.tiktokUrl ?? "",
+          instagramUrl: p.instagramUrl ?? "",
           rootLatitude: p.rootLatitude ?? undefined,
           rootLongitude: p.rootLongitude ?? undefined,
         });
@@ -151,6 +158,10 @@ export default function CompanyProfilePage() {
             taxId: "",
             website: "",
             tripadvisorUrl: "",
+            facebookUrl: "",
+            youtubeUrl: "",
+            tiktokUrl: "",
+            instagramUrl: "",
           }}
           onValuesChange={() => setDirty(true)}
         >
@@ -272,6 +283,58 @@ export default function CompanyProfilePage() {
                 <Input
                   prefix={<LinkOutlined />}
                   placeholder="https://www.tripadvisor.com/..."
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="facebookUrl"
+                label="Facebook page"
+                extra="Shown as a follow icon in the public navbar and footer."
+                rules={[{ type: "url", message: "Please enter a valid URL" }]}
+              >
+                <Input
+                  prefix={<FacebookOutlined />}
+                  placeholder="https://www.facebook.com/..."
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="youtubeUrl"
+                label="YouTube channel"
+                extra="Shown as a follow icon in the public navbar and footer."
+                rules={[{ type: "url", message: "Please enter a valid URL" }]}
+              >
+                <Input
+                  prefix={<YoutubeOutlined />}
+                  placeholder="https://www.youtube.com/@..."
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="tiktokUrl"
+                label="TikTok profile"
+                extra="Shown as a follow icon in the public navbar and footer."
+                rules={[{ type: "url", message: "Please enter a valid URL" }]}
+              >
+                <Input
+                  prefix={<TikTokIcon />}
+                  placeholder="https://www.tiktok.com/@..."
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="instagramUrl"
+                label="Instagram profile"
+                extra="Shown as a follow icon in the public navbar and footer."
+                rules={[{ type: "url", message: "Please enter a valid URL" }]}
+              >
+                <Input
+                  prefix={<InstagramOutlined />}
+                  placeholder="https://www.instagram.com/..."
                 />
               </Form.Item>
             </Col>

@@ -9,6 +9,7 @@ import {
 } from "@ant-design/icons";
 import { useApp } from "@/lib/app-context";
 import { BRAND } from "@/lib/site";
+import SocialLinks from "@/components/social-links";
 
 /** Simple TripAdvisor-style binoculars mark (no brand asset dependency). */
 function TripadvisorIcon() {
@@ -62,6 +63,7 @@ export default function PublicFooter() {
               <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                 Day trips, cruises and private experiences across Vietnam.
               </Typography.Text>
+              <SocialLinks company={company} />
               {address && (
                 <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                   <EnvironmentOutlined style={{ marginRight: 6 }} />

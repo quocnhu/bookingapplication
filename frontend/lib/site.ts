@@ -43,6 +43,10 @@ export type CompanyInfo = {
   email?: string | null;
   website?: string | null;
   tripadvisorUrl?: string | null;
+  facebookUrl?: string | null;
+  youtubeUrl?: string | null;
+  tiktokUrl?: string | null;
+  instagramUrl?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 };

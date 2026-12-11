@@ -17,7 +17,10 @@ export default function PublicContactDock() {
   const whatsappUrl =
     process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() ||
     (phoneDigits ? `https://wa.me/${phoneDigits}` : "");
-  const facebookUrl = process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() || "";
+  const facebookUrl =
+    process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() ||
+    company?.facebookUrl?.trim() ||
+    "";
 
   return (
     <div className="contact-dock" aria-label="Contact us">

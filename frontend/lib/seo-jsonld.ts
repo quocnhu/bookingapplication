@@ -66,9 +66,14 @@ export function buildOrganizationJsonLd(company: CompanyInfo) {
       name: "Vietnam",
     },
     sameAs: (() => {
-      const links = [company.website, company.tripadvisorUrl].filter(
-        (value): value is string => Boolean(value?.trim()),
-      );
+      const links = [
+        company.website,
+        company.tripadvisorUrl,
+        company.facebookUrl,
+        company.youtubeUrl,
+        company.tiktokUrl,
+        company.instagramUrl,
+      ].filter((value): value is string => Boolean(value?.trim()));
       return links.length ? links : undefined;
     })(),
   };

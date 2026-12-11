@@ -7,7 +7,7 @@ import { useApp } from "@/lib/app-context";
 
 export default function WebsiteBannersPage() {
   const { hasPermission } = useApp();
-  const canManage = hasPermission("company.update");
+  const canManage = hasPermission("banner.manage");
 
   return (
     <div style={{ maxWidth: 1040, margin: "0 auto" }}>

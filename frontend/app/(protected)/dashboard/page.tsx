@@ -564,7 +564,7 @@ export default function DashboardPage() {
         </Col>
       </Row>
 
-      {hasPermission("company.update") && (
+      {hasPermission("banner.manage") && (
         <Card
           variant="borderless"
           style={{ marginTop: 16 }}

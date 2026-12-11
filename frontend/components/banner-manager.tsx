@@ -7,6 +7,7 @@ import {
   Flex,
   Image,
   Popconfirm,
+  Space,
   Spin,
   Switch,
   Tag,
@@ -18,6 +19,7 @@ import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
   DeleteOutlined,
+  SyncOutlined,
   UploadOutlined,
 } from "@ant-design/icons";
 import { api, getErrorMessage } from "@/lib/api";
@@ -39,6 +41,7 @@ export default function BannerManager() {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -84,6 +87,24 @@ export default function BannerManager() {
     }
     void upload(file);
     return false;
+  };
+
+  const syncFolder = async () => {
+    setSyncing(true);
+    try {
+      const { data } = await api.post("/banners/sync-folder");
+      const imported = Number(data?.imported ?? 0);
+      message.success(
+        imported > 0
+          ? `Imported ${imported} picture${imported === 1 ? "" : "s"} from the folder`
+          : "All pictures in the folder are already listed",
+      );
+      await load();
+    } catch (e) {
+      message.error(getErrorMessage(e, "Failed to sync the banners folder"));
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const toggle = async (banner: Banner, isActive: boolean) => {
@@ -132,17 +153,27 @@ export default function BannerManager() {
       <Flex justify="space-between" align="center" wrap gap={10}>
         <Typography.Text type="secondary" style={{ fontSize: 13 }}>
           Recommended 1920×1080 (wide pictures). The homepage crossfades every 3
-          seconds.
+          seconds and shows every active picture. Files copied directly into the
+          banners folder can be imported with “Sync folder”.
         </Typography.Text>
-        <Upload
-          accept="image/jpeg,image/png,image/webp"
-          showUploadList={false}
-          beforeUpload={beforeUpload}
-        >
-          <Button type="primary" icon={<UploadOutlined />} loading={uploading}>
-            Upload picture
+        <Space wrap>
+          <Button
+            icon={<SyncOutlined />}
+            loading={syncing}
+            onClick={() => void syncFolder()}
+          >
+            Sync folder
           </Button>
-        </Upload>
+          <Upload
+            accept="image/jpeg,image/png,image/webp"
+            showUploadList={false}
+            beforeUpload={beforeUpload}
+          >
+            <Button type="primary" icon={<UploadOutlined />} loading={uploading}>
+              Upload picture
+            </Button>
+          </Upload>
+        </Space>
       </Flex>
 
       {loading ? (

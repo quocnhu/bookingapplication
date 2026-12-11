@@ -137,6 +137,41 @@ export type PublicBanner = {
 const cachedBanners = unstable_cache(
   async () => getJson<PublicBanner[]>("/banners"),
   ["public-banners"],
+  { revalidate: 5 },
+);
+
+export type PublicAboutPageContent = {
+  tagline?: string | null;
+  intro?: string | null;
+  bannerUrl?: string | null;
+};
+
+export type PublicAboutSlide = {
+  id: string;
+  kind: "image" | "certificate";
+  url?: string | null;
+  title?: string | null;
+  caption?: string | null;
+  sortOrder: number;
+};
+
+export type PublicAboutModule = {
+  id: string;
+  icon?: string | null;
+  title: string;
+  body?: string | null;
+  sortOrder: number;
+};
+
+export type PublicAboutContent = {
+  page: PublicAboutPageContent | null;
+  slides: PublicAboutSlide[];
+  modules: PublicAboutModule[];
+};
+
+const cachedAbout = unstable_cache(
+  async () => getJson<PublicAboutContent>("/about/public"),
+  ["public-about"],
   { revalidate: 15 },
 );
 
@@ -183,6 +218,16 @@ export async function fetchCompany(): Promise<CompanyInfo> {
 export async function fetchBanners(): Promise<PublicBanner[]> {
   const banners = await cachedBanners();
   return Array.isArray(banners) ? banners : [];
+}
+
+/** Editable content for the public /about page. */
+export async function fetchAboutContent(): Promise<PublicAboutContent> {
+  const data = await cachedAbout();
+  return {
+    page: data?.page ?? null,
+    slides: Array.isArray(data?.slides) ? data.slides : [],
+    modules: Array.isArray(data?.modules) ? data.modules : [],
+  };
 }
 
 /** The address of a tour page — the slug when it has one. */

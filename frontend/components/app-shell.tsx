@@ -33,6 +33,7 @@ import {
   MenuUnfoldOutlined,
   BankOutlined,
   PictureOutlined,
+  LayoutOutlined,
   AccountBookOutlined,
   EnvironmentOutlined,
   CalendarOutlined,
@@ -88,6 +89,7 @@ const menuItems = [
   { key: "/auth-activities", icon: <LoginOutlined />, label: <MenuLabel text="Auth Activity" /> },
   { key: "/profile", icon: <UserOutlined />, label: <MenuLabel text="Profile" /> },
   { key: "/banners", icon: <PictureOutlined />, label: <MenuLabel text="Website Banners" /> },
+  { key: "/about-page", icon: <LayoutOutlined />, label: <MenuLabel text="About Page" /> },
   { key: "/company-profile", icon: <BankOutlined />, label: <MenuLabel text="Company Profile" /> },
 ];
 
@@ -116,7 +118,7 @@ const roleColors: Record<string, { tag: string; avatar: string }> = {
   TOURIST: { tag: "pink", avatar: "#EC4899" },
 };
 
-const ADMIN_ONLY_KEYS = new Set(["/users", "/audit", "/auth-activities", "/company-profile", "/banners"]);
+const ADMIN_ONLY_KEYS = new Set(["/users", "/audit", "/auth-activities", "/company-profile"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, company, loading, theme, toggleTheme, logout } = useApp();
@@ -178,6 +180,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       : menuItems.filter((item) => {
           if (item.key === "/accounting") {
             return user.role === "ADMIN" || user.permissions?.includes("accounting.read");
+          }
+          if (item.key === "/banners") {
+            return user.role === "ADMIN" || Boolean(user.permissions?.includes("banner.manage"));
+          }
+          if (item.key === "/about-page") {
+            return user.role === "ADMIN" || Boolean(user.permissions?.includes("about.manage"));
           }
           if (user.role === "ADMIN" || user.role === "OFFICE") return true;
           if (item.children && item.children.length > 0) return false;

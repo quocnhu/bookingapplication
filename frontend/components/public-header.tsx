@@ -5,17 +5,17 @@ import { useRouter } from "next/navigation";
 import { Avatar, Button, Dropdown, Flex, Typography } from "antd";
 import {
   CompassOutlined,
-  DashboardOutlined,
   LoginOutlined,
   LogoutOutlined,
-  ScheduleOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { getDefaultRoute, useApp } from "@/lib/app-context";
+import { useApp } from "@/lib/app-context";
 import { BRAND } from "@/lib/site";
 import { roleStatusLabel } from "@/lib/user-labels";
 import PublicContactDock from "@/components/public-contact-dock";
 import HeaderClock from "@/components/header-clock";
+import SocialLinks from "@/components/social-links";
+import PublicImageGuard from "@/components/public-image-guard";
 
 export default function PublicHeader() {
   const router = useRouter();
@@ -94,33 +94,15 @@ export default function PublicHeader() {
           </Typography.Title>
         )}
       </Link>
-      <Flex gap={12} align="center">
+      <Flex align="center" className="ph-actions">
+        <SocialLinks company={company} className="ph-social" />
+        <Flex align="center" className="ph-user-area">
+        <Link href="/about" className="ph-about-link">About</Link>
         <span className="ph-clock">
           <HeaderClock compact zoneLabel="HCM" />
         </span>
         {user ? (
           <>
-            {user.role === "TOURIST" ? (
-              <Button
-                type="primary"
-                icon={<ScheduleOutlined />}
-                className="ph-action-btn"
-                title="My bookings"
-                onClick={() => router.push("/my-bookings")}
-              >
-                <span className="ph-action-label">My bookings</span>
-              </Button>
-            ) : (
-              <Button
-                type="primary"
-                icon={<DashboardOutlined />}
-                className="ph-action-btn"
-                title="Dashboard"
-                onClick={() => router.push(getDefaultRoute(user.role))}
-              >
-                <span className="ph-action-label">Dashboard</span>
-              </Button>
-            )}
             <Dropdown
               trigger={["click"]}
               menu={{
@@ -142,7 +124,7 @@ export default function PublicHeader() {
                 ],
               }}
             >
-              <Flex align="center" gap={8} style={{ cursor: "pointer", padding: "4px 8px", borderRadius: 999 }}>
+              <Flex align="center" gap={8} className="ph-user-trigger" style={{ cursor: "pointer", padding: "4px 8px", borderRadius: 999 }}>
                 <Avatar size="small" src={user.avatarUrl || undefined} icon={<UserOutlined />} />
                 <Flex vertical gap={0} className="ph-user-meta" style={{ maxWidth: 180, minWidth: 0 }}>
                   <Typography.Text strong ellipsis style={{ lineHeight: 1.2 }}>
@@ -166,9 +148,11 @@ export default function PublicHeader() {
             <span className="ph-action-label">Sign in</span>
           </Button>
         )}
+        </Flex>
       </Flex>
       </Flex>
       <PublicContactDock />
+      <PublicImageGuard />
     </>
   );
 }
