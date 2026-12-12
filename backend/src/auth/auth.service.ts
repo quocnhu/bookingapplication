@@ -264,7 +264,7 @@ export class AuthService {
   }
 
   async getProfile(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
         roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
@@ -274,6 +274,9 @@ export class AuthService {
         provider: { select: { id: true, name: true, isCompany: true } },
       },
     });
+    if (!user) {
+      throw new UnauthorizedException('User no longer exists');
+    }
     const authUser = await this.permissionsService.toAuthenticatedUser(userId);
     return {
       id: user.id,
