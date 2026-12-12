@@ -95,7 +95,8 @@ pipeline {
       steps {
         withCredentials([
           file(credentialsId: 'booking-backend-env', variable: 'BACKEND_ENV_FILE'),
-          file(credentialsId: 'booking-google-service-account', variable: 'GOOGLE_SA_FILE')
+          file(credentialsId: 'booking-google-service-account', variable: 'GOOGLE_SA_FILE'),
+          string(credentialsId: 'booking-cors-origins', variable: 'CORS_ORIGINS')
         ]) {
           sh './scripts/ci/prepare-secrets.sh backend'
         }
@@ -104,21 +105,13 @@ pipeline {
 
     stage('Migrate database') {
       steps {
-        withCredentials([
-          string(credentialsId: 'booking-cors-origins', variable: 'CORS_ORIGINS')
-        ]) {
-          sh './scripts/ci/migrate.sh'
-        }
+        sh './scripts/ci/migrate.sh'
       }
     }
 
     stage('Deploy application') {
       steps {
-        withCredentials([
-          string(credentialsId: 'booking-cors-origins', variable: 'CORS_ORIGINS')
-        ]) {
-          sh './scripts/ci/deploy.sh'
-        }
+        sh './scripts/ci/deploy.sh'
       }
     }
 

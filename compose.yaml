@@ -8,15 +8,13 @@ services:
     restart: unless-stopped
     secrets:
       - app_env
+      - cors_origins
     environment:
       NODE_ENV: production
       PORT: "4000"
       TZ: Asia/Ho_Chi_Minh
       UPLOAD_ROOT: /app/uploads
       DOTENV_CONFIG_PATH: /run/secrets/app_env
-      # Exact browser origins allowed to call the API with cookies.
-      # Supplied at deploy time from the Jenkins credential booking-cors-origins.
-      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required (Jenkins credential booking-cors-origins)}
     volumes:
       - booking_uploads:/app/uploads
       - ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/application:/app/secrets:ro
@@ -78,3 +76,5 @@ volumes:
 secrets:
   app_env:
     file: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/application/app.env
+  cors_origins:
+    file: ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/application/cors_origins
