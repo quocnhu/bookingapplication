@@ -411,6 +411,7 @@ model CompanyProfile {
   website         String?
   tripadvisorUrl  String? // public TripAdvisor page linked from the footer
   facebookUrl     String? // social profiles linked from the public navbar/footer
+  facebookContactUrl String? // Facebook Messenger/contact link used by the floating contact button
   youtubeUrl      String?
   tiktokUrl       String?
   instagramUrl    String?

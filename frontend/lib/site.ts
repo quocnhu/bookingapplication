@@ -44,6 +44,7 @@ export type CompanyInfo = {
   website?: string | null;
   tripadvisorUrl?: string | null;
   facebookUrl?: string | null;
+  facebookContactUrl?: string | null;
   youtubeUrl?: string | null;
   tiktokUrl?: string | null;
   instagramUrl?: string | null;

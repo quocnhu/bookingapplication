@@ -14,12 +14,12 @@ import { TikTokIcon } from "@/components/social-links";
 
 /**
  * Floating contact buttons. Links come from the company profile:
- * WhatsApp link (or company phone) and the social pages. When a link is
- * missing the icon still shows (so the design is visible) and clicking
- * explains that it is not configured.
+ * WhatsApp link (or company phone), Facebook contact link (or Facebook page),
+ * and the social pages. When a link is missing the icon still shows (so the
+ * design is visible) and clicking explains that it is not configured.
  *
- * On phones the Facebook, TikTok and Instagram links live behind the halo
- * media button above WhatsApp. Tapping it slides the three icons out in a
+ * On phones the Facebook contact, TikTok and Instagram links live behind the
+ * halo media button above WhatsApp. Tapping it slides the three icons out in a
  * horizontal row; tapping one opens the page and closes the row.
  */
 export default function PublicContactDock() {
@@ -32,26 +32,37 @@ export default function PublicContactDock() {
   const whatsappUrl =
     company?.whatsappUrl?.trim() ||
     (phoneDigits ? `https://wa.me/${phoneDigits}` : "");
-  const facebookUrl = company?.facebookUrl?.trim() || "";
+  const facebookPageUrl = company?.facebookUrl?.trim() || "";
+  const facebookContactUrl =
+    company?.facebookContactUrl?.trim() || facebookPageUrl;
 
   const socialLinks = [
     {
       key: "facebook",
       label: "Facebook",
-      href: facebookUrl,
+      href: facebookContactUrl,
       icon: <FacebookFilled />,
+      action: "Message us on Facebook",
+      missingTitle: "Add the Facebook contact link in Company Profile",
+      missingMessage: "Facebook contact is being set up.",
     },
     {
       key: "tiktok",
       label: "TikTok",
       href: company?.tiktokUrl?.trim() || "",
       icon: <TikTokIcon />,
+      action: "Visit our TikTok page",
+      missingTitle: "Add the TikTok link in Company Profile",
+      missingMessage: "TikTok page is being set up.",
     },
     {
       key: "instagram",
       label: "Instagram",
       href: company?.instagramUrl?.trim() || "",
       icon: <InstagramOutlined />,
+      action: "Visit our Instagram page",
+      missingTitle: "Add the Instagram link in Company Profile",
+      missingMessage: "Instagram page is being set up.",
     },
   ];
 
@@ -93,12 +104,8 @@ export default function PublicContactDock() {
               href={link.href || "#"}
               target={link.href ? "_blank" : undefined}
               rel={link.href ? "noopener noreferrer" : undefined}
-              aria-label={`Visit our ${link.label} page`}
-              title={
-                link.href
-                  ? `Visit our ${link.label} page`
-                  : `Add the ${link.label} link in Company Profile`
-              }
+              aria-label={link.action}
+              title={link.href ? link.action : link.missingTitle}
               tabIndex={mediaOpen ? 0 : -1}
               style={{
                 transitionDelay: mediaOpen
@@ -108,7 +115,7 @@ export default function PublicContactDock() {
               onClick={(event) => {
                 if (!link.href) {
                   event.preventDefault();
-                  message.info(`${link.label} contact is being set up.`);
+                  message.info(link.missingMessage);
                 }
                 setMediaOpen(false);
               }}
@@ -121,9 +128,9 @@ export default function PublicContactDock() {
           type="button"
           className="contact-fab contact-fab--media"
           aria-label={
-            mediaOpen ? "Close social media links" : "Open social media links"
+            mediaOpen ? "Close contact and social links" : "Open contact and social links"
           }
-          title={mediaOpen ? "Close social media links" : "Social media"}
+          title={mediaOpen ? "Close contact and social links" : "Contact & social"}
           aria-expanded={mediaOpen}
           aria-controls="contact-media-links"
           onClick={() => setMediaOpen((open) => !open)}
@@ -150,13 +157,13 @@ export default function PublicContactDock() {
       </a>
       <a
         className="contact-fab contact-fab--facebook contact-fab--desktop-facebook"
-        href={facebookUrl || "#"}
-        target={facebookUrl ? "_blank" : undefined}
-        rel={facebookUrl ? "noopener noreferrer" : undefined}
-        aria-label="Visit our Facebook page"
-        title="Visit our Facebook page"
+        href={facebookContactUrl || "#"}
+        target={facebookContactUrl ? "_blank" : undefined}
+        rel={facebookContactUrl ? "noopener noreferrer" : undefined}
+        aria-label="Message us on Facebook"
+        title="Message us on Facebook"
         onClick={(event) => {
-          if (!facebookUrl) {
+          if (!facebookContactUrl) {
             event.preventDefault();
             message.info("Facebook contact is being set up.");
           }

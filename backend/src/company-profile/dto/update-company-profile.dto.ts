@@ -48,6 +48,11 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  facebookContactUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
   youtubeUrl?: string;
 
   @IsOptional()

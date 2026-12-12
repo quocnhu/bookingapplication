@@ -42,6 +42,7 @@ export class CompanyProfileController {
       website: profile.website,
       tripadvisorUrl: profile.tripadvisorUrl,
       facebookUrl: profile.facebookUrl,
+      facebookContactUrl: profile.facebookContactUrl,
       youtubeUrl: profile.youtubeUrl,
       tiktokUrl: profile.tiktokUrl,
       instagramUrl: profile.instagramUrl,

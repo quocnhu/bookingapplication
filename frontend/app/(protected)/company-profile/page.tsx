@@ -66,6 +66,7 @@ export default function CompanyProfilePage() {
           website: p.website ?? "",
           tripadvisorUrl: p.tripadvisorUrl ?? "",
           facebookUrl: p.facebookUrl ?? "",
+          facebookContactUrl: p.facebookContactUrl ?? "",
           youtubeUrl: p.youtubeUrl ?? "",
           tiktokUrl: p.tiktokUrl ?? "",
           instagramUrl: p.instagramUrl ?? "",
@@ -163,6 +164,7 @@ export default function CompanyProfilePage() {
             website: "",
             tripadvisorUrl: "",
             facebookUrl: "",
+            facebookContactUrl: "",
             youtubeUrl: "",
             tiktokUrl: "",
             instagramUrl: "",
@@ -298,6 +300,7 @@ export default function CompanyProfilePage() {
                         <Form.Item
                           name="facebookUrl"
                           label="Facebook page"
+                          extra="Shown in the public footer and social links."
                           rules={[{ type: "url", message: "Please enter a valid URL" }]}
                         >
                           <Input
@@ -382,6 +385,19 @@ export default function CompanyProfilePage() {
                           <Input
                             prefix={<WhatsAppOutlined />}
                             placeholder="https://wa.me/84862120924"
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24}>
+                        <Form.Item
+                          name="facebookContactUrl"
+                          label="Facebook contact link"
+                          extra="Used by the floating Facebook contact button. Leave empty to use the Facebook page link."
+                          rules={[{ type: "url", message: "Please enter a valid URL" }]}
+                        >
+                          <Input
+                            prefix={<FacebookOutlined />}
+                            placeholder="https://m.me/yourpage"
                           />
                         </Form.Item>
                       </Col>
