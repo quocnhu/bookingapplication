@@ -2520,6 +2520,72 @@ html.dark .home-filter-row {
   animation-delay: 0.9s;
 }
 
+/* Mobile social group: a halo media button above WhatsApp. Tapping it slides
+   Facebook, TikTok and Instagram out to the left as a horizontal row. */
+.contact-media {
+  display: none;
+  position: relative;
+}
+
+.contact-fab--media {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  appearance: none;
+  background: linear-gradient(135deg, #22d3ee, #3b82f6);
+  --halo-rgb: 34, 211, 238;
+}
+
+.contact-media-list {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-fab--social {
+  opacity: 0;
+  transform: translateX(16px) scale(0.55);
+  transform-origin: right center;
+  pointer-events: none;
+  transition:
+    opacity 0.16s ease,
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.contact-fab--social::before {
+  display: none;
+}
+
+.contact-dock--media-open .contact-fab--social {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  pointer-events: auto;
+}
+
+.contact-dock--media-open .contact-fab--social:hover {
+  transform: scale(1.08);
+}
+
+.contact-fab--tiktok {
+  background: #111827;
+  --halo-rgb: 17, 24, 39;
+}
+
+.contact-fab--instagram {
+  background: radial-gradient(
+    circle at 30% 107%,
+    #fdf497 0%,
+    #fdf497 5%,
+    #fd5949 45%,
+    #d6249f 60%,
+    #285aeb 90%
+  );
+  --halo-rgb: 214, 36, 159;
+}
+
 @keyframes contact-halo {
   0% {
     box-shadow: 0 0 0 0 rgba(var(--halo-rgb), 0.5);
@@ -2544,6 +2610,14 @@ html.dark .home-filter-row {
     height: 48px;
     font-size: 24px;
   }
+
+  .contact-media {
+    display: block;
+  }
+
+  .contact-fab--desktop-facebook {
+    display: none;
+  }
 }
 
 @media (max-width: 575px) {
@@ -2563,5 +2637,9 @@ html.dark .home-filter-row {
 @media (prefers-reduced-motion: reduce) {
   .contact-fab::before {
     animation: none;
+  }
+
+  .contact-fab--social {
+    transition: none;
   }
 }
