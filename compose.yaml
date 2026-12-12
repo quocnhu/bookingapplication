@@ -15,8 +15,8 @@ services:
       UPLOAD_ROOT: /app/uploads
       DOTENV_CONFIG_PATH: /run/secrets/app_env
       # Exact browser origins allowed to call the API with cookies.
-      # Includes the public domain plus common LAN/local origins used for testing.
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://quocnhu.online,https://www.quocnhu.online,http://192.168.100.200,https://192.168.100.200,http://192.168.100.200:3000,http://localhost,http://localhost:3000}
+      # Supplied at deploy time from the Jenkins credential booking-cors-origins.
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required (Jenkins credential booking-cors-origins)}
     volumes:
       - booking_uploads:/app/uploads
       - ${BOOKING_SECRETS_DIR:-/srv/booking/secrets}/application:/app/secrets:ro

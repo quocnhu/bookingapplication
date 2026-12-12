@@ -104,13 +104,21 @@ pipeline {
 
     stage('Migrate database') {
       steps {
-        sh './scripts/ci/migrate.sh'
+        withCredentials([
+          string(credentialsId: 'booking-cors-origins', variable: 'CORS_ORIGINS')
+        ]) {
+          sh './scripts/ci/migrate.sh'
+        }
       }
     }
 
     stage('Deploy application') {
       steps {
-        sh './scripts/ci/deploy.sh'
+        withCredentials([
+          string(credentialsId: 'booking-cors-origins', variable: 'CORS_ORIGINS')
+        ]) {
+          sh './scripts/ci/deploy.sh'
+        }
       }
     }
 
