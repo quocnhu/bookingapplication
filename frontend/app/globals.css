@@ -81,6 +81,17 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   white-space: nowrap;
 }
 
+/* Fixed-right columns must paint an opaque header background; otherwise the
+   header underneath (Group, Duration...) shows through the pinned Actions
+   column on tablets. */
+.ant-table-thead .ant-table-cell-fix-end {
+  background-color: var(--ant-color-bg-container) !important;
+  background-image: linear-gradient(
+    var(--ant-table-header-bg),
+    var(--ant-table-header-bg)
+  ) !important;
+}
+
 /* Filters + Coordinates tables: keep the filter funnel next to its header label
    instead of letting it drift to the far right edge of the cell, and follow the
    column's own alignment. */
@@ -977,7 +988,9 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .itinerary-stop-rail {
@@ -1157,6 +1170,11 @@ html.dark .itinerary-stop-dot {
   .itinerary-stop {
     grid-template-columns: 58px 18px minmax(0, 1fr);
     column-gap: 8px;
+  }
+
+  .itinerary-stop-time {
+    font-size: 12px;
+    line-height: 1.3;
   }
 }
 
