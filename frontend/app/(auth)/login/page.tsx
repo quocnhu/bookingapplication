@@ -14,7 +14,13 @@ import {
   theme as antdTheme,
 } from "antd";
 import { message } from "@/lib/antd-message";
-import { CompassOutlined, GoogleOutlined, LockOutlined, MailOutlined } from "@ant-design/icons";
+import {
+  CompassOutlined,
+  GoogleOutlined,
+  HomeOutlined,
+  LockOutlined,
+  MailOutlined,
+} from "@ant-design/icons";
 import { useApp, getDefaultRoute } from "@/lib/app-context";
 import { getErrorMessage } from "@/lib/api";
 import { BRAND } from "@/lib/site";
@@ -134,6 +140,11 @@ function LoginContent() {
             Sign in
           </Button>
         </Form>
+        <Flex justify="center" style={{ marginTop: 12 }}>
+          <Button type="link" icon={<HomeOutlined />} href="/">
+            Go to homepage
+          </Button>
+        </Flex>
       </Card>
     </div>
   );
