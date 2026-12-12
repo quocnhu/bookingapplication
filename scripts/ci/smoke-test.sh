@@ -2,7 +2,16 @@
 set -euo pipefail
 
 TARGET="${1:-all}"
-: "${APP_DOMAIN:?APP_DOMAIN is required}"
+
+# Jenkins may only provide PUBLIC_BASE_URL for the frontend build. Derive the
+# host from it when APP_DOMAIN is not set separately.
+if [ -z "${APP_DOMAIN:-}" ]; then
+  APP_DOMAIN="${PUBLIC_BASE_URL:-}"
+  APP_DOMAIN="${APP_DOMAIN#*://}"
+  APP_DOMAIN="${APP_DOMAIN%%/*}"
+fi
+
+: "${APP_DOMAIN:?APP_DOMAIN or PUBLIC_BASE_URL is required}"
 
 NGINX_IP="$(getent hosts nginx | awk '{print $1; exit}')"
 if [ -z "$NGINX_IP" ]; then
