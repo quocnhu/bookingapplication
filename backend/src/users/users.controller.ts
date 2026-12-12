@@ -1,5 +1,19 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { UsersService } from './users.service';
+import { UsersImportService } from './users-import.service';
 import { CreateUserDto, QueryUserDto, UpdateUserDto, UpdateUserRoleDto } from './dto/user.dto';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Permissions } from '@/common/decorators/permissions.decorator';
@@ -8,12 +22,35 @@ import { UpdateUserPasswordDto } from './dto/user-password.dto';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly usersImportService: UsersImportService,
+  ) {}
 
   @Get()
   @Permissions('user.read')
   findAll(@Query() query: QueryUserDto, @CurrentUser() actor: AuthenticatedUser) {
     return this.usersService.findAll(query, actor);
+  }
+
+  @Post('import')
+  @Permissions('user.create')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  importCsv(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('mode') mode: string | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.usersImportService.importCsv(
+      file,
+      mode === 'upsert' ? 'upsert' : 'create',
+      actor,
+    );
   }
 
   @Get(':id')

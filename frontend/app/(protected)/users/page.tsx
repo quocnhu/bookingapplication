@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type Key } from "react";
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -40,6 +41,7 @@ import {
   UserOutlined,
   MailOutlined,
   MoreOutlined,
+  DownloadOutlined,
 } from "@ant-design/icons";
 import { api, API_URL, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
@@ -150,6 +152,90 @@ function crewTypeTag(user: User) {
   return info.raw ? <Tooltip title={`Stored type: ${info.raw}`}>{tag}</Tooltip> : tag;
 }
 
+const USER_IMPORT_HEADERS = [
+  "email",
+  "name",
+  "role",
+  "password",
+  "provider_name",
+  "hotel_name",
+  "is_active",
+  "guide_type",
+  "languages",
+  "driver_license",
+  "driver_type",
+] as const;
+
+const USER_IMPORT_EXAMPLE: Array<Record<string, string>> = [
+  {
+    email: "provider.import@example.com",
+    name: "Provider Import",
+    role: "TRANSPORT_PROVIDER",
+    password: "Password123",
+    provider_name: "An Phu Transport",
+    is_active: "true",
+  },
+  {
+    email: "agent.import@example.com",
+    name: "Travel Agent Import",
+    role: "OFFICE",
+    password: "Password123",
+    is_active: "true",
+  },
+  {
+    email: "guide.import@example.com",
+    name: "Guide Import",
+    role: "TOUR_GUIDE",
+    password: "Password123",
+    is_active: "true",
+    guide_type: "OFFICIAL",
+    languages: "English|Vietnamese",
+  },
+  {
+    email: "driver.import@example.com",
+    name: "Driver Import",
+    role: "DRIVER",
+    password: "Password123",
+    provider_name: "An Phu Transport",
+    is_active: "true",
+    driver_license: "DL-12345",
+    driver_type: "COMPANY",
+  },
+  {
+    email: "hotel.import@example.com",
+    name: "Hotel Import",
+    role: "HOTEL",
+    password: "Password123",
+    hotel_name: "Demo Hotel",
+    is_active: "true",
+  },
+];
+
+function csvEscapeUser(value: string): string {
+  const text = value ?? "";
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function downloadUserImportTemplate() {
+  const lines = [
+    USER_IMPORT_HEADERS.join(","),
+    ...USER_IMPORT_EXAMPLE.map((row) =>
+      USER_IMPORT_HEADERS.map((header) => csvEscapeUser(row[header] ?? "")).join(","),
+    ),
+  ];
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "users-import-template.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+
+
 const ROLE_OPTIONS = [
   { value: "ADMIN", label: "Admin" },
   { value: "OFFICE", label: "Office" },
@@ -158,8 +244,6 @@ const ROLE_OPTIONS = [
   { value: "TRANSPORT_PROVIDER", label: "Transport Provider" },
   { value: "TOURIST", label: "Tourist" },
 ];
-
-
 
 const TAG_COLORS = [
   "magenta",
@@ -281,6 +365,11 @@ export default function UsersPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [detailUser, setDetailUser] = useState<User | null>(null);
+  const [userImportOpen, setUserImportOpen] = useState(false);
+  const [userImporting, setUserImporting] = useState(false);
+  const [userImportFile, setUserImportFile] = useState<File | null>(null);
+  const [userImportUpdate, setUserImportUpdate] = useState(false);
+  const [userImportResult, setUserImportResult] = useState<any>(null);
 
   const [permUser, setPermUser] = useState<User | null>(null);
   const [permModalOpen, setPermModalOpen] = useState(false);
@@ -455,6 +544,36 @@ export default function UsersPage() {
       message.error(getErrorMessage(e, "Failed to create user"));
     } finally {
       setSavingUser(false);
+    }
+  };
+
+  const openUserImport = () => {
+    setUserImportOpen(true);
+    setUserImportFile(null);
+    setUserImportUpdate(false);
+    setUserImportResult(null);
+  };
+
+  const runUserImport = async () => {
+    if (!userImportFile) return;
+    setUserImporting(true);
+    setUserImportResult(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", userImportFile);
+      formData.append("mode", userImportUpdate ? "upsert" : "create");
+      const res = await api.post("/users/import", formData, { timeout: 120000 });
+      setUserImportResult(res.data);
+      if (res.data?.errors?.length) {
+        message.warning("User import finished with some row errors");
+      } else {
+        message.success("User import completed");
+      }
+      await load();
+    } catch (e) {
+      message.error(getErrorMessage(e, "User import failed"));
+    } finally {
+      setUserImporting(false);
     }
   };
 
@@ -1074,6 +1193,11 @@ export default function UsersPage() {
                       ]}
                     />
                     {canManageUsers && (
+                      <Button icon={<UploadOutlined />} onClick={openUserImport}>
+                        Import CSV
+                      </Button>
+                    )}
+                    {canManageUsers && (
                       <Button
                         type="primary"
                         icon={<PlusOutlined />}
@@ -1267,6 +1391,89 @@ export default function UsersPage() {
             }
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="Import users from CSV"
+        open={userImportOpen}
+        onCancel={() => {
+          setUserImportOpen(false);
+          setUserImportFile(null);
+          setUserImportResult(null);
+        }}
+        onOk={runUserImport}
+        okText="Import"
+        confirmLoading={userImporting}
+        okButtonProps={{ disabled: !userImportFile }}
+        width={720}
+      >
+        <Flex vertical gap={12}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Creates local email/password accounts. Use <code>OFFICE</code> for
+            travel-agent/staff accounts and <code>TRANSPORT_PROVIDER</code> for
+            provider accounts. Provider and hotel names must match existing
+            records. Non-local (Google) accounts are skipped.
+          </Typography.Paragraph>
+          <Flex wrap gap={8} align="center">
+            <Button icon={<DownloadOutlined />} onClick={downloadUserImportTemplate}>
+              Download CSV template
+            </Button>
+            <input
+              id="users-csv-file"
+              type="file"
+              accept=".csv,text/csv"
+              style={{ display: "none" }}
+              onChange={(event) => {
+                setUserImportFile(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            <Button
+              icon={<UploadOutlined />}
+              onClick={() => document.getElementById("users-csv-file")?.click()}
+            >
+              Choose CSV file
+            </Button>
+            {userImportFile && <Typography.Text>{userImportFile.name}</Typography.Text>}
+          </Flex>
+          <Checkbox
+            checked={userImportUpdate}
+            onChange={(event) => setUserImportUpdate(event.target.checked)}
+          >
+            Update existing local users (role, provider/hotel, active status, and
+            password if provided)
+          </Checkbox>
+          {userImportResult && (
+            <Alert
+              type={userImportResult.errors?.length ? "warning" : "success"}
+              showIcon
+              message={`Rows: ${userImportResult.rows ?? 0} · created: ${
+                userImportResult.usersCreated ?? 0
+              } · updated: ${userImportResult.usersUpdated ?? 0} · skipped: ${
+                userImportResult.usersSkipped ?? 0
+              }`}
+              description={
+                userImportResult.errors?.length ? (
+                  <div>
+                    <div>Row errors:</div>
+                    <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                      {userImportResult.errors
+                        .slice(0, 10)
+                        .map((error: any, index: number) => (
+                          <li key={index}>
+                            Row {error.row}: {error.message}
+                          </li>
+                        ))}
+                    </ul>
+                    {userImportResult.errors.length > 10 && (
+                      <div>…and {userImportResult.errors.length - 10} more.</div>
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
+          )}
+        </Flex>
       </Modal>
 
       <Modal

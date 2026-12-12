@@ -1,5 +1,19 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { RoutePricesService } from './route-prices.service';
+import { RoutePricesImportService } from './route-prices-import.service';
 import { CreateRoutePriceDto, QueryRoutePriceDto, UpdateRoutePriceDto } from './dto/route-price.dto';
 import { Permissions } from '@/common/decorators/permissions.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
@@ -7,7 +21,10 @@ import type { AuthenticatedUser } from '@/common/interfaces/authenticated-user.i
 
 @Controller('route-prices')
 export class RoutePricesController {
-  constructor(private readonly routePricesService: RoutePricesService) {}
+  constructor(
+    private readonly routePricesService: RoutePricesService,
+    private readonly routePricesImportService: RoutePricesImportService,
+  ) {}
 
   @Get()
   findAll(@Query() query: QueryRoutePriceDto, @CurrentUser() actor: AuthenticatedUser) {
@@ -22,6 +39,26 @@ export class RoutePricesController {
   @Get('assignable')
   getAssignable(@CurrentUser() actor: AuthenticatedUser) {
     return this.routePricesService.getAssignable(actor);
+  }
+
+  @Post('import')
+  @Permissions('route-price.create')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  importCsv(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('mode') mode: string | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.routePricesImportService.importCsv(
+      file,
+      mode === 'create' ? 'create' : 'upsert',
+      actor,
+    );
   }
 
   @Get(':id')

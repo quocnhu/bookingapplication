@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   DatePicker,
   Drawer,
   Input,
@@ -32,6 +33,8 @@ import {
   DeleteOutlined,
   EditOutlined,
   UserAddOutlined,
+  DownloadOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import CrewAvailabilityDrawer from "@/components/dispatch-board/CrewAvailabilityDrawer";
@@ -41,6 +44,54 @@ import { indexColumn, centerColumns } from "@/lib/table";
 import { useFillHeight } from "@/lib/use-fill-height";
 
 const { Text } = Typography;
+
+const PRICE_IMPORT_HEADERS = [
+  "tour_code",
+  "tour_name",
+  "provider_name",
+  "provider_email",
+  "vehicle_plate",
+  "vehicle_capacity",
+  "price",
+] as const;
+
+const PRICE_IMPORT_EXAMPLE: Array<Record<string, string>> = [
+  {
+    tour_code: "TOUR-0001",
+    provider_name: "An Phu Transport",
+    vehicle_capacity: "7",
+    price: "1500000",
+  },
+  {
+    tour_code: "TOUR-0002",
+    provider_name: "Hanoi Travel Co.",
+    vehicle_capacity: "12",
+    price: "1800000",
+  },
+];
+
+function csvEscapePrice(value: string): string {
+  const text = value ?? "";
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function downloadPriceImportTemplate() {
+  const lines = [
+    PRICE_IMPORT_HEADERS.join(","),
+    ...PRICE_IMPORT_EXAMPLE.map((row) =>
+      PRICE_IMPORT_HEADERS.map((header) => csvEscapePrice(row[header] ?? "")).join(","),
+    ),
+  ];
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "tour-prices-import-template.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 interface PersonOpt {
   id: string;
@@ -180,6 +231,11 @@ export default function TransportationPage() {
   const [price, setPrice] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [priceDrawer, setPriceDrawer] = useState(false);
+  const [priceImportOpen, setPriceImportOpen] = useState(false);
+  const [priceImporting, setPriceImporting] = useState(false);
+  const [priceImportFile, setPriceImportFile] = useState<File | null>(null);
+  const [priceImportUpdate, setPriceImportUpdate] = useState(true);
+  const [priceImportResult, setPriceImportResult] = useState<any>(null);
 
   const [modalProvider, setModalProvider] = useState<ProviderDto | null>(null);
   const [modalTab, setModalTab] = useState<"vehicles" | "drivers">("vehicles");
@@ -212,6 +268,38 @@ export default function TransportationPage() {
       })
       .catch((e) => message.error(getErrorMessage(e, "Failed to load route prices")))
       .finally(() => setLoading(false));
+  };
+
+  const openPriceImport = () => {
+    setPriceImportOpen(true);
+    setPriceImportFile(null);
+    setPriceImportUpdate(true);
+    setPriceImportResult(null);
+  };
+
+  const runPriceImport = async () => {
+    if (!priceImportFile) return;
+    setPriceImporting(true);
+    setPriceImportResult(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", priceImportFile);
+      formData.append("mode", priceImportUpdate ? "upsert" : "create");
+      const res = await api.post("/route-prices/import", formData, {
+        timeout: 120000,
+      });
+      setPriceImportResult(res.data);
+      if (res.data?.errors?.length) {
+        message.warning("Price import finished with some row errors");
+      } else {
+        message.success("Tour price import completed");
+      }
+      await load();
+    } catch (e) {
+      message.error(getErrorMessage(e, "Tour price import failed"));
+    } finally {
+      setPriceImporting(false);
+    }
   };
 
   const loadProviders = () => {
@@ -1255,6 +1343,9 @@ export default function TransportationPage() {
                     <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setPriceDrawer(true)}>
                       Add Tour Price
                     </Button>
+                    <Button size="small" icon={<UploadOutlined />} onClick={openPriceImport}>
+                      Import CSV
+                    </Button>
                   </FlexRow>
                 )}
                 <Table<FlatRow>
@@ -1428,6 +1519,87 @@ export default function TransportationPage() {
         open={crewCalendarOpen}
         onClose={() => setCrewCalendarOpen(false)}
       />
+      <Modal
+        title="Import tour prices from CSV"
+        open={priceImportOpen}
+        onCancel={() => {
+          setPriceImportOpen(false);
+          setPriceImportFile(null);
+          setPriceImportResult(null);
+        }}
+        onOk={runPriceImport}
+        okText="Import"
+        confirmLoading={priceImporting}
+        okButtonProps={{ disabled: !priceImportFile }}
+        width={720}
+      >
+        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            One row per provider × vehicle × tour. Use <code>tour_code</code> or{" "}
+            <code>tour_name</code>, <code>provider_name</code> or{" "}
+            <code>provider_email</code>, and <code>vehicle_plate</code> or{" "}
+            <code>vehicle_capacity</code>.
+          </Typography.Paragraph>
+          <FlexRow>
+            <Button icon={<DownloadOutlined />} onClick={downloadPriceImportTemplate}>
+              Download CSV template
+            </Button>
+            <input
+              id="price-csv-file"
+              type="file"
+              accept=".csv,text/csv"
+              style={{ display: "none" }}
+              onChange={(event) => {
+                setPriceImportFile(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            <Button
+              icon={<UploadOutlined />}
+              onClick={() => document.getElementById("price-csv-file")?.click()}
+            >
+              Choose CSV file
+            </Button>
+            {priceImportFile && <Typography.Text>{priceImportFile.name}</Typography.Text>}
+          </FlexRow>
+          <Checkbox
+            checked={priceImportUpdate}
+            onChange={(event) => setPriceImportUpdate(event.target.checked)}
+          >
+            Update existing prices
+          </Checkbox>
+          {priceImportResult && (
+            <Alert
+              type={priceImportResult.errors?.length ? "warning" : "success"}
+              showIcon
+              message={`Rows: ${priceImportResult.rows ?? 0} · created: ${
+                priceImportResult.pricesCreated ?? 0
+              } · updated: ${priceImportResult.pricesUpdated ?? 0} · skipped: ${
+                priceImportResult.pricesSkipped ?? 0
+              }`}
+              description={
+                priceImportResult.errors?.length ? (
+                  <div>
+                    <div>Row errors:</div>
+                    <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                      {priceImportResult.errors
+                        .slice(0, 10)
+                        .map((error: any, index: number) => (
+                          <li key={index}>
+                            Row {error.row}: {error.message}
+                          </li>
+                        ))}
+                    </ul>
+                    {priceImportResult.errors.length > 10 && (
+                      <div>…and {priceImportResult.errors.length - 10} more.</div>
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
+          )}
+        </Space>
+      </Modal>
     </div>
   );
 }
