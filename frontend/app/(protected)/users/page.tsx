@@ -1124,22 +1124,13 @@ export default function UsersPage() {
                       variant="borderless"
                       extra={
                         <Flex gap={8} align="center">
-                          <Tooltip
-                            title={
-                              mailboxes.length >= 1
-                                ? "Only one mailbox can be tracked. Reconnect or remove the existing mailbox first."
-                                : ""
-                            }
+                          <Button
+                            type="primary"
+                            icon={<MailOutlined />}
+                            onClick={() => connectMailbox()}
                           >
-                            <Button
-                              type="primary"
-                              icon={<MailOutlined />}
-                              disabled={mailboxes.length >= 1}
-                              onClick={() => connectMailbox()}
-                            >
-                              Connect mailbox
-                            </Button>
-                          </Tooltip>
+                            Connect mailbox
+                          </Button>
                         </Flex>
                       }
                     >
