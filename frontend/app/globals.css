@@ -1088,11 +1088,11 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 @media (max-width: 480px) {
   .itinerary-stops-wrap {
-    --itinerary-rail-left: 89px;
+    --itinerary-rail-left: 23px;
   }
 
   .itinerary-day-no-times .itinerary-stops-wrap {
-    --itinerary-rail-left: 25px;
+    --itinerary-rail-left: 23px;
   }
 }
 
@@ -1167,14 +1167,41 @@ html.dark .itinerary-stop-dot {
     padding: 6px 14px;
   }
 
+  /* Stack the time above the stop body so the description gets the full
+     width on phones instead of losing a whole column to the time. */
   .itinerary-stop {
-    grid-template-columns: 58px 18px minmax(0, 1fr);
+    grid-template-columns: 18px minmax(0, 1fr);
+    grid-template-areas:
+      "rail time"
+      "rail body";
     column-gap: 8px;
+    row-gap: 2px;
   }
 
   .itinerary-stop-time {
+    grid-area: time;
+    padding-top: 0;
     font-size: 12px;
     line-height: 1.3;
+  }
+
+  .itinerary-stop-rail {
+    grid-area: rail;
+    grid-row: 1 / span 2;
+    align-items: flex-start;
+  }
+
+  .itinerary-stop-body {
+    grid-area: body;
+  }
+
+  .itinerary-day-no-times .itinerary-stop {
+    grid-template-columns: 18px minmax(0, 1fr);
+    grid-template-areas: "rail body";
+  }
+
+  .itinerary-day-no-times .itinerary-stop-rail {
+    grid-row: 1;
   }
 }
 

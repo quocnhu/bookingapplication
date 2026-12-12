@@ -47,7 +47,7 @@ export default async function OpengraphImage() {
               fontWeight: 700,
             }}
           >
-            ✈
+            HT
           </div>
           <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 0.5 }}>
             {BRAND}
