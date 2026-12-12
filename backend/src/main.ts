@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 import 'dotenv/config';
-import { existsSync, readFileSync } from 'fs';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
@@ -15,20 +14,6 @@ import {
   mediaContentType,
   safeMediaFilename,
 } from '@/common/utils/media.util';
-
-// CORS origins are a separate secret file under BOOKING_SECRETS_DIR, mounted
-// by Compose at /run/secrets/cors_origins. Read it before Nest creates the
-// modules so both the HTTP server and the Socket.IO gateway see the value.
-const corsSecretFile =
-  process.env.CORS_ORIGINS_FILE || '/run/secrets/cors_origins';
-try {
-  if (existsSync(corsSecretFile)) {
-    const fileOrigins = readFileSync(corsSecretFile, 'utf8').trim();
-    if (fileOrigins) process.env.CORS_ORIGINS = fileOrigins;
-  }
-} catch {
-  // Keep the environment value loaded from the app secret as a fallback.
-}
 
 async function bootstrap() {
   const isProduction = process.env.NODE_ENV === 'production';

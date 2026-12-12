@@ -95,8 +95,7 @@ pipeline {
       steps {
         withCredentials([
           file(credentialsId: 'booking-backend-env', variable: 'BACKEND_ENV_FILE'),
-          file(credentialsId: 'booking-google-service-account', variable: 'GOOGLE_SA_FILE'),
-          string(credentialsId: 'booking-cors-origins', variable: 'CORS_ORIGINS')
+          file(credentialsId: 'booking-google-service-account', variable: 'GOOGLE_SA_FILE')
         ]) {
           sh './scripts/ci/prepare-secrets.sh backend'
         }
