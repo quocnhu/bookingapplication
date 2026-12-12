@@ -338,6 +338,27 @@ export default function TourItineraryEditorPage() {
         {/* ─── LEFT: MAIN CONTENT ─── */}
         <Col xs={24} lg={16}>
           <Flex vertical gap={16}>
+            {/* SLIDESHOW / FOLDER GALLERY */}
+            <Card
+              variant="borderless"
+              title={
+                <Flex align="center" gap={8}>
+                  <FolderOpenOutlined />
+                  <span>Tour Image Slideshow / Folder Gallery</span>
+                </Flex>
+              }
+            >
+              {canEdit && mode === "edit" ? (
+                <GalleryManager
+                  tourId={tour.id}
+                  images={tour.gallery ?? []}
+                  onChanged={(images) => patchTour({ gallery: images })}
+                />
+              ) : (
+                slideshow
+              )}
+            </Card>
+
             {/* PICKUP & MEETING LOCATION */}
             <Card
               variant="borderless"
@@ -534,7 +555,7 @@ export default function TourItineraryEditorPage() {
             </Card>
 
             {/* HIGHLIGHTS + TABBED CONTENT SECTIONS */}
-            {canEdit || RICH_FIELDS.some(({ key }) => tour[key as keyof TourState]) || (tour.gallery ?? []).length > 0 ? (
+            {canEdit || RICH_FIELDS.some(({ key }) => tour[key as keyof TourState]) ? (
               <Card variant="borderless" title="Tour content">
                 <Flex vertical gap={8}>
                   <Typography.Text strong>
@@ -560,56 +581,36 @@ export default function TourItineraryEditorPage() {
                 <Divider style={{ margin: "16px 0" }} />
                 <Tabs
                   defaultActiveKey="overview"
-                  items={[
-                    ...TAB_FIELDS.map(({ key, label, icon }) => ({
-                      key: String(key),
-                      label: (
-                        <span>
-                          {icon} {label}
-                        </span>
+                  items={TAB_FIELDS.map(({ key, label, icon }) => ({
+                    key: String(key),
+                    label: (
+                      <span>
+                        {icon} {label}
+                      </span>
+                    ),
+                    children:
+                      canEdit && mode === "edit" ? (
+                        <RichTextEditor
+                          ref={(el: any) => {
+                            richRefs.current[`rich:${key}`] = el;
+                          }}
+                          initialHtml={(tour[key as keyof TourState] as string) ?? ""}
+                          minHeight={140}
+                          placeholder={`Write ${label.toLowerCase()}…`}
+                        />
+                      ) : (tour[key as keyof TourState] as string) ? (
+                        <div
+                          className="prose-content"
+                          dangerouslySetInnerHTML={{
+                            __html: sanitizeHtml(tour[key as keyof TourState] as string),
+                          }}
+                        />
+                      ) : (
+                        <Typography.Text type="secondary">
+                          No {label.toLowerCase()} content yet.
+                        </Typography.Text>
                       ),
-                      children:
-                        canEdit && mode === "edit" ? (
-                          <RichTextEditor
-                            ref={(el: any) => {
-                              richRefs.current[`rich:${key}`] = el;
-                            }}
-                            initialHtml={(tour[key as keyof TourState] as string) ?? ""}
-                            minHeight={140}
-                            placeholder={`Write ${label.toLowerCase()}…`}
-                          />
-                        ) : (tour[key as keyof TourState] as string) ? (
-                          <div
-                            className="prose-content"
-                            dangerouslySetInnerHTML={{
-                              __html: sanitizeHtml(tour[key as keyof TourState] as string),
-                            }}
-                          />
-                        ) : (
-                          <Typography.Text type="secondary">
-                            No {label.toLowerCase()} content yet.
-                          </Typography.Text>
-                        ),
-                    })),
-                    {
-                      key: "gallery",
-                      label: (
-                        <span>
-                          <FolderOpenOutlined /> Gallery
-                        </span>
-                      ),
-                      children:
-                        canEdit && mode === "edit" ? (
-                          <GalleryManager
-                            tourId={tour.id}
-                            images={tour.gallery ?? []}
-                            onChanged={(images) => patchTour({ gallery: images })}
-                          />
-                        ) : (
-                          slideshow
-                        ),
-                    },
-                  ]}
+                  }))}
                 />
               </Card>
             ) : null}
