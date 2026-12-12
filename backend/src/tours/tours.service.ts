@@ -564,7 +564,6 @@ export class ToursService {
         .resize(1600, 900, {
           fit: 'cover',
           position: 'centre',
-          withoutEnlargement: true,
         })
         .webp({ quality: 85 })
         .toBuffer();
