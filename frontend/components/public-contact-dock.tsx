@@ -18,8 +18,9 @@ import { TikTokIcon } from "@/components/social-links";
  * and the social pages. When a link is missing the icon still shows (so the
  * design is visible) and clicking explains that it is not configured.
  *
- * On phones the Facebook contact, TikTok and Instagram links live behind the
- * halo media button above WhatsApp. Tapping it slides the three icons out in a
+ * On phones the Facebook, TikTok and Instagram social links live behind the
+ * halo media button above WhatsApp, while the Facebook contact halo stays
+ * beside WhatsApp. Tapping the media button slides the three icons out in a
  * horizontal row; tapping one opens the page and closes the row.
  */
 export default function PublicContactDock() {
@@ -156,7 +157,7 @@ export default function PublicContactDock() {
         <WhatsAppOutlined />
       </a>
       <a
-        className="contact-fab contact-fab--facebook contact-fab--desktop-facebook"
+        className="contact-fab contact-fab--facebook contact-fab--facebook-contact"
         href={facebookContactUrl || "#"}
         target={facebookContactUrl ? "_blank" : undefined}
         rel={facebookContactUrl ? "noopener noreferrer" : undefined}

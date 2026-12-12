@@ -1803,10 +1803,10 @@ html.dark .home-filter-row {
     display: contents !important;
   }
 
+  /* The floating contact dock carries the social links on phones, so the
+     navbar stays a single simple row. */
   .ph-social {
-    order: 3;
-    flex: 0 0 100%;
-    justify-content: center;
+    display: none !important;
   }
 
   .ph-user-area {
@@ -1817,16 +1817,6 @@ html.dark .home-filter-row {
 
   .social-follow-label {
     display: none;
-  }
-
-  .ph-social {
-    gap: 4px !important;
-  }
-
-  .ph-social .social-link {
-    width: 26px;
-    height: 26px;
-    font-size: 13px;
   }
 
   .ph-about-link {
@@ -2613,10 +2603,6 @@ html.dark .home-filter-row {
 
   .contact-media {
     display: block;
-  }
-
-  .contact-fab--desktop-facebook {
-    display: none;
   }
 }
 
