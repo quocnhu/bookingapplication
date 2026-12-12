@@ -110,7 +110,7 @@ export default function GalleryManager({ tourId, images, onChanged }: Props) {
           <UploadOutlined style={{ fontSize: 22, color: "var(--ant-color-text-tertiary)" }} />
           <Typography.Text>{isDragActive ? "Drop to upload" : "Drag & drop or click to upload a photo"}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            JPG / PNG / WEBP up to 15MB — stored in the tour picture folder
+            JPG / PNG / WEBP up to 15MB — cropped to 16:9 (1600×900) and stored in the tour picture folder
           </Typography.Text>
         </Flex>
       </Flex>

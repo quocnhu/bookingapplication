@@ -559,7 +559,13 @@ export class ToursService {
     try {
       buffer = await sharp(file.buffer, { failOn: 'none' })
         .rotate()
-        .resize(1920, 1440, { fit: 'inside', withoutEnlargement: true })
+        // Tour photos use the same 16:9 frame as the tour thumbnails so they
+        // fill cards and the slideshow without letterboxing.
+        .resize(1600, 900, {
+          fit: 'cover',
+          position: 'centre',
+          withoutEnlargement: true,
+        })
         .webp({ quality: 85 })
         .toBuffer();
     } catch {
