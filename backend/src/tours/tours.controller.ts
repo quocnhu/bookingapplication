@@ -13,6 +13,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { ToursService } from './tours.service';
+import { ToursImportService } from './tours-import.service';
 import {
   CreateTourDto,
   QueryTourDto,
@@ -27,7 +28,10 @@ import type { AuthenticatedUser } from '@/common/interfaces/authenticated-user.i
 
 @Controller('tours')
 export class ToursController {
-  constructor(private readonly toursService: ToursService) {}
+  constructor(
+    private readonly toursService: ToursService,
+    private readonly toursImportService: ToursImportService,
+  ) {}
 
   @Get()
   @Public()
@@ -58,6 +62,26 @@ export class ToursController {
   @Permissions('tour.create')
   create(@Body() dto: CreateTourDto) {
     return this.toursService.create(dto);
+  }
+
+  @Post('import')
+  @Permissions('tour.create')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  importCsv(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('mode') mode: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.toursImportService.importCsv(
+      file,
+      mode === 'upsert' ? 'upsert' : 'create',
+      user,
+    );
   }
 
   @Put(':id')

@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Alert,
   Button,
   Card,
+  Checkbox,
   Col,
   DatePicker,
   Drawer,
@@ -22,7 +24,7 @@ import {
   Typography,
 } from "antd";
 import { message } from "@/lib/antd-message";
-import { PlusOutlined, DeleteOutlined, EditOutlined, PictureOutlined, ScheduleOutlined, CloseCircleOutlined, TagsOutlined } from "@ant-design/icons";
+import { PlusOutlined, DeleteOutlined, EditOutlined, PictureOutlined, ScheduleOutlined, CloseCircleOutlined, TagsOutlined, DownloadOutlined, UploadOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { api, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
@@ -93,6 +95,107 @@ interface Tour {
 }
 
 const LIMIT = 20;
+
+const TOUR_IMPORT_HEADERS = [
+  "tour_code",
+  "tour_name",
+  "type",
+  "duration_days",
+  "adult_price",
+  "child_price",
+  "infant_price",
+  "currency",
+  "requires_guide",
+  "departure_location",
+  "transportation",
+  "departure_times",
+  "tour_overview",
+  "highlights",
+  "included_services",
+  "excluded_services",
+  "children_policy",
+  "regulations",
+  "insurance_policy",
+  "category_names",
+  "day_number",
+  "itinerary_title",
+  "itinerary_description",
+  "time_slot",
+  "location",
+  "itinerary_map_query",
+] as const;
+
+const TOUR_IMPORT_EXAMPLE: Array<Record<string, string>> = [
+  {
+    tour_code: "TOUR-9001",
+    tour_name: "Example: Mekong Delta 2 Days",
+    type: "GROUP_TOUR",
+    duration_days: "2",
+    adult_price: "1500000",
+    child_price: "750000",
+    infant_price: "0",
+    currency: "VND",
+    requires_guide: "true",
+    departure_location: "Ho Chi Minh City",
+    transportation: "Van",
+    departure_times: "08:00|13:30",
+    tour_overview: "<p>Two-day Mekong Delta tour.</p>",
+    highlights: "<ul><li>Floating market</li><li>Local lunch</li></ul>",
+    included_services: "<p>Transport, guide, meals.</p>",
+    excluded_services: "<p>Personal expenses.</p>",
+    children_policy: "<p>Children under 5 free.</p>",
+    regulations: "<p>Bring sunscreen.</p>",
+    insurance_policy: "<p>Basic travel insurance.</p>",
+    category_names: "Mekong Delta|Group Tours",
+    day_number: "1",
+    itinerary_title: "Arrival and hotel check-in",
+    itinerary_description: "<p>Meet the guide and transfer to Can Tho.</p>",
+    time_slot: "14:00",
+    location: "Can Tho",
+    itinerary_map_query: "Can Tho, Vietnam",
+  },
+  {
+    tour_code: "TOUR-9001",
+    day_number: "1",
+    itinerary_title: "Cai Rang floating market",
+    itinerary_description: "<p>Early morning boat trip.</p>",
+    time_slot: "06:00",
+    location: "Cai Rang",
+    itinerary_map_query: "Cai Rang floating market",
+  },
+  {
+    tour_code: "TOUR-9001",
+    day_number: "2",
+    itinerary_title: "Return to Ho Chi Minh City",
+    itinerary_description: "<p>Breakfast and drive back.</p>",
+    time_slot: "09:00",
+    location: "Ho Chi Minh City",
+    itinerary_map_query: "Ho Chi Minh City",
+  },
+];
+
+function csvEscape(value: string): string {
+  const text = value ?? "";
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function downloadTourImportTemplate() {
+  const lines = [
+    TOUR_IMPORT_HEADERS.join(","),
+    ...TOUR_IMPORT_EXAMPLE.map((row) =>
+      TOUR_IMPORT_HEADERS.map((header) => csvEscape(row[header] ?? "")).join(","),
+    ),
+  ];
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "tours-import-template.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 const PRIVATE_COLOR = "#722ed1";
 const GROUP_COLOR = "#08979c";
@@ -490,6 +593,11 @@ export default function ToursPage() {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [categories, setCategories] = useState<AdminTourCategory[]>([]);
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importUpsert, setImportUpsert] = useState(false);
+  const [importResult, setImportResult] = useState<any>(null);
 
   const loadCategories = async () => {
     try {
@@ -520,6 +628,36 @@ export default function ToursPage() {
   useEffect(() => {
     if (canCreate || canUpdate) loadCategories();
   }, [canCreate, canUpdate]);
+
+  const openImport = () => {
+    setImportOpen(true);
+    setImportFile(null);
+    setImportUpsert(false);
+    setImportResult(null);
+  };
+
+  const runImport = async () => {
+    if (!importFile) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", importFile);
+      formData.append("mode", importUpsert ? "upsert" : "create");
+      const res = await api.post("/tours/import", formData, { timeout: 120000 });
+      setImportResult(res.data);
+      if (res.data?.errors?.length) {
+        message.warning("Import finished with some row errors");
+      } else {
+        message.success("CSV import completed");
+      }
+      await load();
+    } catch (e) {
+      message.error(getErrorMessage(e, "CSV import failed"));
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const openModal = (tour?: Tour) => {
     setEditing(tour ?? null);
@@ -885,6 +1023,11 @@ export default function ToursPage() {
                 </Button>
               </Popconfirm>
             )}
+            {canCreate && (
+              <Button icon={<UploadOutlined />} onClick={openImport}>
+                Import CSV
+              </Button>
+            )}
             {canUpdate && (
               <Button
                 icon={<TagsOutlined />}
@@ -1153,6 +1296,86 @@ export default function ToursPage() {
         onClose={() => setCategoryManagerOpen(false)}
         onChanged={loadCategories}
       />
+      <Modal
+        title="Import tours from CSV"
+        open={importOpen}
+        onCancel={() => {
+          setImportOpen(false);
+          setImportFile(null);
+          setImportResult(null);
+        }}
+        onOk={runImport}
+        okText="Import"
+        confirmLoading={importing}
+        okButtonProps={{ disabled: !importFile }}
+        width={720}
+      >
+        <Flex vertical gap={12}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            One row per itinerary stop. Repeat the same <code>tour_code</code>{" "}
+            (or <code>tour_name</code>) on each row for multi-day tours. Tour
+            columns only need to be filled on the first row.
+          </Typography.Paragraph>
+          <Flex wrap gap={8} align="center">
+            <Button icon={<DownloadOutlined />} onClick={downloadTourImportTemplate}>
+              Download CSV template
+            </Button>
+            <input
+              id="tour-csv-file"
+              type="file"
+              accept=".csv,text/csv"
+              style={{ display: "none" }}
+              onChange={(event) => {
+                setImportFile(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+            <Button
+              icon={<UploadOutlined />}
+              onClick={() => document.getElementById("tour-csv-file")?.click()}
+            >
+              Choose CSV file
+            </Button>
+            {importFile && <Typography.Text>{importFile.name}</Typography.Text>}
+          </Flex>
+          <Checkbox
+            checked={importUpsert}
+            onChange={(event) => setImportUpsert(event.target.checked)}
+          >
+            Update existing tours and replace their itineraries
+          </Checkbox>
+          {importResult && (
+            <Alert
+              type={importResult.errors?.length ? "warning" : "success"}
+              showIcon
+              message={`Rows: ${importResult.rows ?? 0} · created: ${
+                importResult.toursCreated ?? 0
+              } · updated: ${importResult.toursUpdated ?? 0} · skipped: ${
+                importResult.toursSkipped ?? 0
+              } · itinerary items: ${importResult.itineraryItems ?? 0}`}
+              description={
+                importResult.errors?.length ? (
+                  <div>
+                    <div>Row errors:</div>
+                    <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                      {importResult.errors
+                        .slice(0, 10)
+                        .map((error: any, index: number) => (
+                          <li key={index}>
+                            Row {error.row}: {error.message}
+                          </li>
+                        ))}
+                    </ul>
+                    {importResult.errors.length > 10 && (
+                      <div>…and {importResult.errors.length - 10} more.</div>
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
+          )}
+        </Flex>
+      </Modal>
     </div>
   );
 }
