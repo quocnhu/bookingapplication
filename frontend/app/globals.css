@@ -2510,8 +2510,17 @@ html.dark .home-filter-row {
   animation-delay: 0.9s;
 }
 
+.contact-fab--messenger {
+  background: linear-gradient(135deg, #00b2ff 0%, #006aff 45%, #ff5c87 100%);
+  --halo-rgb: 0, 106, 255;
+}
+
+.contact-fab--messenger::before {
+  animation-delay: 0.4s;
+}
+
 /* Mobile social group: a halo media button above WhatsApp. Tapping it slides
-   Facebook, TikTok and Instagram out to the left as a horizontal row. */
+   Facebook page, TikTok and Instagram out to the left as a horizontal row. */
 .contact-media {
   display: none;
   position: relative;

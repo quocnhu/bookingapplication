@@ -36,7 +36,7 @@ import {
 import { api, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import PhoneInput from "@/components/phone-input";
-import { TikTokIcon } from "@/components/social-links";
+import { MessengerIcon, TikTokIcon } from "@/components/social-links";
 
 const { Text } = Typography;
 
@@ -391,12 +391,12 @@ export default function CompanyProfilePage() {
                       <Col xs={24}>
                         <Form.Item
                           name="facebookContactUrl"
-                          label="Facebook contact link"
-                          extra="Used by the floating Facebook contact button. Leave empty to use the Facebook page link."
+                          label="Facebook Messenger link"
+                          extra="Used by the floating Messenger contact button. Leave empty to use the Facebook page link."
                           rules={[{ type: "url", message: "Please enter a valid URL" }]}
                         >
                           <Input
-                            prefix={<FacebookOutlined />}
+                            prefix={<MessengerIcon />}
                             placeholder="https://m.me/yourpage"
                           />
                         </Form.Item>

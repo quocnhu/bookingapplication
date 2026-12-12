@@ -10,16 +10,16 @@ import {
 } from "@ant-design/icons";
 import { useApp } from "@/lib/app-context";
 import { message } from "@/lib/antd-message";
-import { TikTokIcon } from "@/components/social-links";
+import { MessengerIcon, TikTokIcon } from "@/components/social-links";
 
 /**
  * Floating contact buttons. Links come from the company profile:
- * WhatsApp link (or company phone), Facebook contact link (or Facebook page),
+ * WhatsApp link (or company phone), Facebook Messenger link (or Facebook page),
  * and the social pages. When a link is missing the icon still shows (so the
  * design is visible) and clicking explains that it is not configured.
  *
- * On phones the Facebook, TikTok and Instagram social links live behind the
- * halo media button above WhatsApp, while the Facebook contact halo stays
+ * On phones the Facebook page, TikTok and Instagram social links live behind
+ * the halo media button above WhatsApp, while the Messenger contact halo stays
  * beside WhatsApp. Tapping the media button slides the three icons out in a
  * horizontal row; tapping one opens the page and closes the row.
  */
@@ -41,11 +41,11 @@ export default function PublicContactDock() {
     {
       key: "facebook",
       label: "Facebook",
-      href: facebookContactUrl,
+      href: facebookPageUrl,
       icon: <FacebookFilled />,
-      action: "Message us on Facebook",
-      missingTitle: "Add the Facebook contact link in Company Profile",
-      missingMessage: "Facebook contact is being set up.",
+      action: "Visit our Facebook page",
+      missingTitle: "Add the Facebook page link in Company Profile",
+      missingMessage: "Facebook page is being set up.",
     },
     {
       key: "tiktok",
@@ -157,20 +157,20 @@ export default function PublicContactDock() {
         <WhatsAppOutlined />
       </a>
       <a
-        className="contact-fab contact-fab--facebook contact-fab--facebook-contact"
+        className="contact-fab contact-fab--messenger contact-fab--facebook-contact"
         href={facebookContactUrl || "#"}
         target={facebookContactUrl ? "_blank" : undefined}
         rel={facebookContactUrl ? "noopener noreferrer" : undefined}
-        aria-label="Message us on Facebook"
-        title="Message us on Facebook"
+        aria-label="Message us on Messenger"
+        title="Message us on Messenger"
         onClick={(event) => {
           if (!facebookContactUrl) {
             event.preventDefault();
-            message.info("Facebook contact is being set up.");
+            message.info("Messenger contact is being set up.");
           }
         }}
       >
-        <FacebookFilled />
+        <MessengerIcon />
       </a>
     </div>
   );

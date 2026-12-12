@@ -21,6 +21,23 @@ export function TikTokIcon({ style }: { style?: React.CSSProperties }) {
   );
 }
 
+/** Facebook Messenger mark (Ant Design has no built-in icon). */
+export function MessengerIcon({ style }: { style?: React.CSSProperties }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      aria-hidden="true"
+      focusable="false"
+      fill="currentColor"
+      style={style}
+    >
+      <path d="M12 0C5.373 0 0 4.975 0 11.111c0 3.497 1.745 6.615 4.472 8.664V24l4.09-2.244c1.088.302 2.24.466 3.438.466 6.627 0 12-4.975 12-11.111S18.627 0 12 0zm1.193 14.963l-3.056-3.26-5.963 3.26L10.732 8.1l3.132 3.26L19.82 8.1l-6.627 6.863z" />
+    </svg>
+  );
+}
+
 export default function SocialLinks({
   company,
   showLabel = true,
