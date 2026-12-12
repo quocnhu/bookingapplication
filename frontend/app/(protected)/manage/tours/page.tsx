@@ -756,6 +756,7 @@ export default function ToursPage() {
     {
       title: "Departures",
       key: "departures",
+      width: 170,
       filters: [
         { text: "Morning", value: "Morning" },
         { text: "Afternoon", value: "Afternoon" },
@@ -779,6 +780,7 @@ export default function ToursPage() {
     {
       title: "Free cancellation",
       key: "freeCancellation",
+      width: 200,
       render: (_: any, r: Tour) => (
         <FreeCancellationCell tour={r} canUpdate={canUpdate} onSaved={load} />
       ),
@@ -811,6 +813,8 @@ export default function ToursPage() {
     {
       title: "Actions",
       key: "actions",
+      width: 150,
+      fixed: "right" as const,
       render: (_: any, r: Tour) => (
         <span style={{ display: "inline-flex", gap: 8 }}>
           {canUpdate && (
@@ -899,7 +903,7 @@ export default function ToursPage() {
       >
         <Table
           size="small"
-          scroll={{ x: 1200, y: tableHeight }}
+          scroll={{ x: 1500, y: tableHeight }}
           rowKey="id"
           columns={columns}
           dataSource={tours}
