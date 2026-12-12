@@ -25,14 +25,12 @@ import {
   FileTextOutlined,
   LockOutlined,
   LoginOutlined,
-  PictureOutlined,
   RollbackOutlined,
   TeamOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
-import BannerManager from "@/components/banner-manager";
 import { currentMonthRange } from "@/lib/date-range";
 import { centerColumns, indexColumn } from "@/lib/table";
 
@@ -563,26 +561,6 @@ export default function DashboardPage() {
           </Card>
         </Col>
       </Row>
-
-      {hasPermission("banner.manage") && (
-        <Card
-          variant="borderless"
-          style={{ marginTop: 16 }}
-          title={
-            <Flex align="center" gap={8}>
-              <PictureOutlined style={{ color: token.colorPrimary }} />
-              <span>Homepage banner slideshow</span>
-            </Flex>
-          }
-          extra={
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Pictures crossfade on the homepage
-            </Typography.Text>
-          }
-        >
-          <BannerManager />
-        </Card>
-      )}
 
       <Card title="Activity by Action (7 days)" variant="borderless" style={{ marginTop: 16 }}>
         <Row>
