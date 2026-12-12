@@ -22,14 +22,10 @@ export class GmailConnectService {
     );
   }
 
-  /** True when at least one mailbox is already tracked. */
-  async hasAnyAccount(): Promise<boolean> {
-    return (await this.prisma.gmailAccount.count()) > 0;
-  }
-
   /**
    * Handle OAuth callback:
    * - New: create GmailAccount + register watch.
+   * - Existing email: update the refresh token (upsert by email).
    * - Reconnect (state.accountId): update the refresh token of the existing account (extend permanently).
    */
   async handleCallback(code: string, state?: string) {
@@ -62,14 +58,6 @@ export class GmailConnectService {
     if (!email)
       throw new BadRequestException('Could not resolve mailbox email');
 
-    // Only allow tracking the mailbox configured in GOOGLE_ALLOWED_EMAIL.
-    const allowed = process.env.GOOGLE_ALLOWED_EMAIL?.toLowerCase();
-    if (allowed && email.toLowerCase() !== allowed) {
-      throw new BadRequestException(
-        `Mailbox ${email} is not allowed — only ${allowed} can be tracked`,
-      );
-    }
-
     let watchExpiration: Date | null = null;
     try {
       watchExpiration = await this.watch.registerWatch(refreshToken);
@@ -98,18 +86,6 @@ export class GmailConnectService {
         email: account.email,
         watchExpiration: account.watchExpiration,
       };
-    }
-
-    // Only a single mailbox may be tracked at a time. Reconnecting the same
-    // mailbox is allowed (upsert below), but a different email is rejected.
-    const conflicting = await this.prisma.gmailAccount.findFirst({
-      where: { email: { not: email } },
-    });
-    if (conflicting) {
-      throw new BadRequestException(
-        `Only one mailbox can be tracked (${conflicting.email}). ` +
-          'Remove or reconnect it before connecting a new mailbox.',
-      );
     }
 
     const account = await this.prisma.gmailAccount.upsert({

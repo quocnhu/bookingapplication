@@ -35,10 +35,8 @@ export class GmailAuthService {
       access_type: 'offline',
       prompt: 'consent',
       scope: GMAIL_SCOPES,
-      // Pre-fill the only allowed mailbox on the consent screen.
-      ...(process.env.GOOGLE_ALLOWED_EMAIL
-        ? { login_hint: process.env.GOOGLE_ALLOWED_EMAIL }
-        : {}),
+      // No login_hint: the user can choose any Google mailbox on the consent
+      // screen, and the connected address is stored per GmailAccount row.
       ...(state ? { state: JSON.stringify(state) } : {}),
     });
   }
