@@ -14,7 +14,6 @@ import { AuditService } from '@/audit/audit.service';
 import { AssignmentBoardService } from './assignment-board.service';
 import { AutoCrewService } from './auto-crew.service';
 import { NotificationsGateway } from '@/notifications/notifications.gateway';
-import { DispatchPolicyService } from '@/dispatch-policy/dispatch-policy.service';
 import { ASSIGN_QUEUE } from './queue.constants';
 import { AssignJobData } from './assignment.queue';
 import { isUnpaidPayPalBooking } from '@/common/utils/unpaid-booking.util';
@@ -29,10 +28,10 @@ function toDateKey(d: Date): string {
 
 /**
  * BullMQ worker Stage 3: booking → Assignment.
- * Find an OPEN trip (DRAFT_ASSIGNED/PENDING) on the same date, with the same
- * tourType and enough capacity → attach the booking (status => ASSIGNED) and
- * refresh the summary. If no bus is found → the booking stays PENDING so the
- * admin can assign it manually on the Dispatch Board.
+ * Regional bookings go to their region's table (REGIONAL). Every other booking
+ * finds an OPEN trip (DRAFT_ASSIGNED/PENDING/DISPATCHED) on the same date,
+ * with the same tourType and enough capacity → attach the booking (status =>
+ * ASSIGNED) and refresh the summary. If no bus is found → create one.
  */
 @Injectable()
 // Concurrency 1 on purpose: findCandidate → createBus must never interleave,
@@ -48,7 +47,6 @@ export class AssignmentProcessor extends WorkerHost {
     private readonly auditService: AuditService,
     private readonly autoCrew: AutoCrewService,
     private readonly gateway: NotificationsGateway,
-    private readonly dispatchPolicy: DispatchPolicyService,
   ) {
     super();
   }
@@ -78,24 +76,27 @@ export class AssignmentProcessor extends WorkerHost {
     if (!booking.startingDate)
       return { skipped: true, reason: 'NO_START_DATE' };
 
-    const seal = await this.dispatchPolicy.getSealInfo(booking.startingDate);
-    if (booking.lateBooking || seal.sealed) {
-      const waiting = await this.board.attachToWaitingList(bookingId);
-      if ('error' in waiting) {
-        return { skipped: true, reason: waiting.error };
+    // Regional tours (tour.regionId set, e.g. Mui Ne in Central Region) are
+    // handled from their region's table on the Dispatch Board (REGIONAL) —
+    // never auto-assigned onto normal buses. Every other booking always joins
+    // an unfull bus, even at night after the 21:00 dispatch run (no sealing).
+    if (booking.tour?.regionId) {
+      const regionalBus = await this.board.attachToRegionalBus(bookingId);
+      if ('error' in regionalBus) {
+        return { skipped: true, reason: regionalBus.error };
       }
       this.gateway.notifyAll('board:refresh', {
-        assignmentId: waiting.assignmentId,
-        action: 'waiting_list',
+        assignmentId: regionalBus.assignmentId,
+        action: 'regional_bus',
       });
       this.logger.log(
-        `Late booking ${booking.bookingRef} held on waiting list ${waiting.assignmentId}`,
+        `Regional booking ${booking.bookingRef} held on its region table ${regionalBus.assignmentId}`,
       );
       return {
-        status: 'WAITING_LIST',
+        status: 'REGIONAL',
         bookingId,
         bookingRef: booking.bookingRef,
-        assignmentId: waiting.assignmentId,
+        assignmentId: regionalBus.assignmentId,
       };
     }
 
@@ -203,8 +204,14 @@ export class AssignmentProcessor extends WorkerHost {
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + Math.max(1, durationDays - 1));
     const label = booking.tourType === TourType.PRIVATE_TOUR ? 'Priv' : 'Group';
+    const dayStart = new Date(startDate);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
     const existing = await this.prisma.assignment.findMany({
-      where: { code: { startsWith: `${label} Bus -` } },
+      where: {
+        code: { startsWith: `${label} Bus -` },
+        startDate: { gte: dayStart, lt: dayEnd },
+      },
       select: { code: true },
     });
     const numbers = existing
@@ -270,7 +277,13 @@ export class AssignmentProcessor extends WorkerHost {
     const candidates = await this.prisma.assignment.findMany({
       where: {
         status: {
-          in: [AssignmentStatus.DRAFT_ASSIGNED, AssignmentStatus.PENDING],
+          // DISPATCHED buses stay open for new passengers while they still
+          // have free seats (bookings can arrive at night after dispatch).
+          in: [
+            AssignmentStatus.DRAFT_ASSIGNED,
+            AssignmentStatus.PENDING,
+            AssignmentStatus.DISPATCHED,
+          ],
         },
         // Use date-only comparison to avoid timezone issues
         startDate: { lte: new Date(booking.startingDate) },
@@ -291,6 +304,8 @@ export class AssignmentProcessor extends WorkerHost {
       orderBy: [{ startDate: 'asc' }],
     });
 
+    const requestedSlot =
+      String(booking.departureTime ?? '').trim() || null;
     const typeOk = (a: any) => {
       // Get tour name from assignment's first booking's tour relation
       const aTourName = a.tourName ?? a.bookings[0]?.tour?.name;
@@ -305,6 +320,16 @@ export class AssignmentProcessor extends WorkerHost {
       if (toDateKey(a.startDate) !== bookingDateKey) return false;
       return true;
     };
+    // Departure slot: a bus only accepts bookings for the same departure time
+    // (e.g. 07:30 vs 09:30 vs 12:00 stay on separate buses). A bus without a
+    // slot yet (legacy/unscheduled bookings) accepts any slot.
+    const slotOk = (a: any) => {
+      if (!requestedSlot) return true;
+      const slots = (a.bookings ?? [])
+        .map((b: any) => String(b.departureTime ?? '').trim())
+        .filter(Boolean);
+      return slots.length === 0 || slots.includes(requestedSlot);
+    };
     const capOk = (a: any) => {
       const used = a.bookings.reduce(
         (sum: number, b: any) => sum + (b.totalPax ?? 0),
@@ -316,7 +341,7 @@ export class AssignmentProcessor extends WorkerHost {
       );
     };
 
-    const matches = candidates.filter((a) => typeOk(a) && capOk(a));
+    const matches = candidates.filter((a) => typeOk(a) && slotOk(a) && capOk(a));
     if (matches.length === 0) return null;
 
     // Priority: exact tourName match > company fleet > most free seats

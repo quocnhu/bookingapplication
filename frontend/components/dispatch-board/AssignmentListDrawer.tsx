@@ -35,7 +35,12 @@ import { api } from "@/lib/api";
 import { isUnpaidPayPalBooking } from "@/lib/unpaid";
 import { hcmDateKey, hcmDayRangesOverlap } from "@/lib/hcm-date";
 import type { BoardItem } from "./types";
-import { STATUS_COLORS, TYPE_META, sortByDate } from "./types";
+import {
+  STATUS_COLORS,
+  TYPE_META,
+  assignmentStatusLabel,
+  sortByDate,
+} from "./types";
 import {
   driverSourceLabel,
   guideSourceLabel,
@@ -83,7 +88,7 @@ type FilterKey =
   | "provider"
   | "leave"
   | "crew"
-  | "waiting";
+  | "regional";
 
 const FILTER_OPTIONS: Array<{ label: string; value: FilterKey }> = [
   { label: "All", value: "all" },
@@ -92,7 +97,7 @@ const FILTER_OPTIONS: Array<{ label: string; value: FilterKey }> = [
   { label: "Provider", value: "provider" },
   { label: "Leave", value: "leave" },
   { label: "Crew clash", value: "crew" },
-  { label: "Waiting list", value: "waiting" },
+  { label: "Regional", value: "regional" },
 ];
 
 const EMPTY_LEAVES = new Map<string, Leave[]>();
@@ -116,7 +121,7 @@ interface Readiness {
   providerIssue: boolean;
   leaveIssue: boolean;
   crewIssue: boolean;
-  waiting: boolean;
+  regional: boolean;
   ready: boolean;
 }
 
@@ -178,7 +183,7 @@ function findHold(
 function duplicateCrewMap(items: BoardItem[]) {
   const seen = new Map<string, Set<string>>();
   for (const item of items) {
-    if (item.status === "CANCELED" || item.status === "WAITING_LIST") continue;
+    if (item.status === "CANCELED" || item.status === "REGIONAL") continue;
     for (const [kind, userId] of [
       ["guide", item.guide?.id],
       ["driver", item.driver?.id],
@@ -211,7 +216,7 @@ function evaluate(
   let leaveIssue = false;
   let crewIssue = false;
 
-  const waiting = item.status === "WAITING_LIST";
+  const regional = item.status === "REGIONAL";
   const outsourced = isOutsourced(item);
   const driverOnly = item.executionMode === "COMPANY_DRIVER_ONLY";
   const externalProvider =
@@ -227,7 +232,7 @@ function evaluate(
       providerStatus === "CANCELLED" ||
       providerStatus === "NOT_REQUIRED");
 
-  if (waiting) orange.push("Waiting list — place on an in-time bus");
+  if (regional) orange.push("Regional tour — place on an in-time bus");
 
   const unpaidBookings = (item.bookings ?? []).filter((booking) =>
     isUnpaidPayPalBooking(booking),
@@ -244,7 +249,7 @@ function evaluate(
 
   if (outsourced) {
     info.push("Outsourced partner");
-  } else if (!waiting) {
+  } else if (!regional) {
     if (!driverOnly) {
       if (!item.guide?.id) {
         red.push("No guide assigned");
@@ -349,9 +354,9 @@ function evaluate(
     }
   }
 
-  if ((item.lateBookings ?? 0) > 0) {
+  if ((item.regionalBookings ?? 0) > 0) {
     info.push(
-      `${item.lateBookings} late booking${item.lateBookings === 1 ? "" : "s"}`,
+      `${item.regionalBookings} regional booking${item.regionalBookings === 1 ? "" : "s"}`,
     );
   }
 
@@ -363,8 +368,8 @@ function evaluate(
     providerIssue,
     leaveIssue,
     crewIssue,
-    waiting,
-    ready: !waiting && red.length === 0 && orange.length === 0,
+    regional,
+    ready: !regional && red.length === 0 && orange.length === 0,
   };
 }
 
@@ -489,7 +494,7 @@ export default function AssignmentListDrawer({
       provider: rows.filter((row) => row.readiness.providerIssue).length,
       leave: rows.filter((row) => row.readiness.leaveIssue).length,
       crew: rows.filter((row) => row.readiness.crewIssue).length,
-      waiting: rows.filter((row) => row.readiness.waiting).length,
+      regional: rows.filter((row) => row.readiness.regional).length,
     }),
     [rows],
   );
@@ -508,7 +513,7 @@ export default function AssignmentListDrawer({
       if (filter === "provider" && !readiness.providerIssue) return false;
       if (filter === "leave" && !readiness.leaveIssue) return false;
       if (filter === "crew" && !readiness.crewIssue) return false;
-      if (filter === "waiting" && !readiness.waiting) return false;
+      if (filter === "regional" && !readiness.regional) return false;
       if (!needle) return true;
       return [
         item.code,
@@ -532,13 +537,7 @@ export default function AssignmentListDrawer({
   const sealTag = useMemo(() => {
     if (!seal) return null;
     if (seal.sealed) {
-      return (
-        <Tooltip title={`Both Manual and Auto mode seal the departure date at ${seal.cutoffTime} HCM on the day before. Crew/vehicle changes and recall stay open until the ${seal.recallCutoffTime ?? "06:00"} cutoff on the departure day.`}>
-          <Tag color="red" icon={<LockOutlined />} style={{ margin: 0 }}>
-            Sealed at {seal.cutoffTime}
-          </Tag>
-        </Tooltip>
-      );
+      return null;
     }
     if (!seal.windowOpen && remainingMs > 0) {
       return (
@@ -562,7 +561,11 @@ export default function AssignmentListDrawer({
         </Tooltip>
       );
     }
-    return <Tag color="orange" style={{ margin: 0 }}>Cutoff passed</Tag>;
+    return (
+      <Tooltip title={`The ${seal.cutoffTime} dispatch cutoff has passed, but the board stays open — new bookings still join unfull buses.`}>
+        <Tag color="green" style={{ margin: 0 }}>After cutoff · board open</Tag>
+      </Tooltip>
+    );
   }, [seal, remainingMs]);
 
   const columns: ColumnsType<ReadinessRow> = [
@@ -585,9 +588,9 @@ export default function AssignmentListDrawer({
               {item.groupRef && (
                 <Tag style={{ margin: 0, fontSize: 11 }}>Group</Tag>
               )}
-              {row.readiness.waiting && (
+              {row.readiness.regional && (
                 <Tag color="orange" style={{ margin: 0, fontSize: 11 }}>
-                  Waiting
+                  Regional
                 </Tag>
               )}
             </Space>
@@ -794,7 +797,7 @@ export default function AssignmentListDrawer({
       width: 100,
       render: (_, row) => (
         <Tag color={STATUS_COLORS[row.item.status] ?? "default"}>
-          {row.item.status.replace(/_/g, " ")}
+          {assignmentStatusLabel(row.item.status)}
         </Tag>
       ),
     },
@@ -872,16 +875,6 @@ export default function AssignmentListDrawer({
         description="Review every bus before the dispatch cutoff. Red rows block dispatch; fix crew, provider requests and leave conflicts on the board cards."
       />
 
-      {seal?.sealed && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12, borderRadius: 12 }}
-          message={`Board sealed at ${seal.cutoffTime}`}
-          description={`New bookings go to the waiting list. Place late bookings on a sealed in-time bus with free seats; crew and vehicle changes stay open until the ${seal?.recallCutoffTime ?? "06:00"} cutoff.`}
-        />
-      )}
-
       <Card
         className="assignment-readiness-card"
         size="small"
@@ -950,7 +943,7 @@ export default function AssignmentListDrawer({
             {counts.crew} crew clash
           </Tag>
           <Tag color="gold" style={{ margin: 0 }}>
-            {counts.waiting} waiting
+            {counts.regional} regional
           </Tag>
         </Space>
       </Card>
@@ -1068,7 +1061,7 @@ export default function AssignmentListDrawer({
                       {meta.label}
                     </Tag>
                     <Tag color={STATUS_COLORS[item.status] ?? "default"} style={{ margin: 0, fontSize: 11 }}>
-                      {item.status.replace(/_/g, " ")}
+                      {assignmentStatusLabel(item.status)}
                     </Tag>
                   </Space>
                 }

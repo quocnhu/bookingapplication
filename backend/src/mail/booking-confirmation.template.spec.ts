@@ -69,13 +69,5 @@ describe('renderBookingConfirmation', () => {
     expect(mail.html).toContain('Pay later');
   });
 
-  it('renders a late-booking acceptance without claiming a final bus', () => {
-    const mail = renderBookingConfirmation({ ...base, lateAccepted: true });
-    expect(mail.subject).toContain('Late booking');
-    expect(mail.subject).toContain('accepted');
-    expect(mail.text).toContain('late booking request');
-    expect(mail.text).toContain('placing it on a suitable bus');
-    expect(mail.html).toContain('Late booking accepted');
-    expect(mail.html).not.toContain('<a ');
-  });
+
 });

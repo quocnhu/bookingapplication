@@ -51,6 +51,10 @@ export class CreateTourDto {
 
   @IsOptional()
   @IsString()
+  regionId?: string | null;
+
+  @IsOptional()
+  @IsString()
   thumbnailUrl?: string;
 
   @IsOptional()
@@ -198,6 +202,10 @@ export class UpdateTourDto {
   @IsOptional()
   @IsBoolean()
   requiresGuide?: boolean;
+
+  @IsOptional()
+  @IsString()
+  regionId?: string | null;
 
   @IsOptional()
   @IsString()

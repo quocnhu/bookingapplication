@@ -269,6 +269,7 @@ export class AuthService {
       include: {
         roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
         permissions: { include: { permission: true } },
+        regions: { include: { region: { select: { id: true, name: true, color: true } } } },
         guideProfile: { select: { type: true } },
         driverProfile: { select: { type: true, licenseNumber: true } },
         provider: { select: { id: true, name: true, isCompany: true } },
@@ -290,6 +291,7 @@ export class AuthService {
       providerId: user.providerId,
       permissions: authUser.permissions,
       roles: user.roles.map((r) => r.role),
+      regions: user.regions.map((r) => r.region),
       guideProfile: user.guideProfile ? { type: user.guideProfile.type } : null,
       driverProfile: user.driverProfile
         ? { type: user.driverProfile.type, licenseNumber: user.driverProfile.licenseNumber }

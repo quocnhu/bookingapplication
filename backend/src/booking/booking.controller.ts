@@ -107,15 +107,6 @@ export class BookingController {
     return this.bookingService.resendBookingConfirmation(id, actor);
   }
 
-  @Post(':id/late-accepted-mail')
-  @Permissions('booking.update')
-  sendLateAcceptedMail(
-    @Param('id') id: string,
-    @CurrentUser() actor: AuthenticatedUser,
-  ) {
-    return this.bookingService.sendLateAcceptedMail(id, actor);
-  }
-
   @Get('next-ref')
   @Permissions('booking.create')
   nextRef(@Query('tourType') tourType?: string) {

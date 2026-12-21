@@ -11,15 +11,13 @@ import {
   SITE_DESCRIPTION,
   SITE_KEYWORDS,
   SITE_URL,
+  absoluteUrl,
 } from "@/lib/site";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const company = await fetchCompany();
   const brandName = company.shortName?.trim() || BRAND;
-  const logoUrl = company.logoUrl?.trim() || null;
-  const iconUrl = logoUrl || "/icon.svg";
-  const iconType = logoUrl ? "image/png" : "image/svg+xml";
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -37,10 +35,29 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: "/",
     },
+    // Always use a square PNG icon (built from the company logo) — Google
+    // Search requires square favicons and ignores wide wordmark logos / SVG.
     icons: {
-      icon: [{ url: iconUrl, type: iconType }],
-      shortcut: iconUrl,
-      ...(logoUrl ? { apple: logoUrl } : {}),
+      icon: [
+        {
+          url: absoluteUrl("/site-icon?size=192"),
+          type: "image/png",
+          sizes: "192x192",
+        },
+        {
+          url: absoluteUrl("/site-icon?size=512"),
+          type: "image/png",
+          sizes: "512x512",
+        },
+      ],
+      shortcut: absoluteUrl("/site-icon?size=192"),
+      apple: [
+        {
+          url: absoluteUrl("/site-icon?size=192"),
+          type: "image/png",
+          sizes: "192x192",
+        },
+      ],
     },
     openGraph: {
       type: "website",

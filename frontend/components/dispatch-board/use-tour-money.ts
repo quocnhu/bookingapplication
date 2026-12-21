@@ -56,7 +56,10 @@ const sumByBooking = (rows: MoneyRow[]): CashByBooking => {
  * this is the single source of truth - the printed manifest reads this same
  * endpoint.
  */
-export function useTourMoney(assignmentId: string | null | undefined) {
+export function useTourMoney(
+  assignmentId: string | null | undefined,
+  refreshKey?: number | string | null,
+) {
   const [money, setMoney] = useState<TourMoney | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -75,7 +78,7 @@ export function useTourMoney(assignmentId: string | null | undefined) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const perBooking = useMemo(() => sumByBooking(money?.rows ?? []), [money]);
 

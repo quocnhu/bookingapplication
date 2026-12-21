@@ -106,6 +106,7 @@ interface User {
   } | null;
   roles?: { role: { id: string; name: string } }[];
   permissions?: { permission: { id: string; code: string } }[];
+  regions?: { region: { id: string; name: string; color?: string | null } }[];
   storageQuotaMb?: number;
   storageUsedBytes?: number;
 }
@@ -351,6 +352,9 @@ export default function UsersPage() {
   const [permLoading, setPermLoading] = useState(false);
   const [providers, setProviders] = useState<{ id: string; name: string; isCompany?: boolean }[]>([]);
   const [hotels, setHotels] = useState<{ id: string; name: string }[]>([]);
+  const [regions, setRegions] = useState<
+    { id: string; name: string; color?: string | null }[]
+  >([]);
 
   const [activeTab, setActiveTab] = useState("users");
   const tableHeight = useFillHeight({
@@ -388,18 +392,20 @@ export default function UsersPage() {
     if (roleFilter) userParams.role = roleFilter;
     if (statusFilter !== undefined) userParams.isActive = statusFilter;
     try {
-      const [u, r, p, pr, h] = await Promise.all([
+      const [u, r, p, pr, h, rg] = await Promise.all([
         api.get("/users", { params: userParams }),
         canManageRoles ? api.get("/roles") : Promise.resolve({ data: [] }),
         canManageRoles ? api.get("/permissions/all") : Promise.resolve({ data: [] }),
         canManageUsers ? api.get("/transportation-providers").catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
         canManageUsers ? api.get("/hotels").catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
+        api.get("/regions").catch(() => ({ data: [] })),
       ]);
       setUsers(u.data.items ?? u.data ?? []);
       setRoles(r.data.items ?? r.data ?? []);
       setPerms(p.data ?? []);
       setProviders((pr.data ?? []).map((x: any) => ({ id: x.id, name: x.name, isCompany: x.isCompany })));
       setHotels((h.data ?? []).map((x: any) => ({ id: x.id, name: x.name })));
+      setRegions((rg.data ?? []).map((x: any) => ({ id: x.id, name: x.name, color: x.color })));
     } catch (e) {
       message.error(getErrorMessage(e));
     }
@@ -585,6 +591,7 @@ export default function UsersPage() {
 
       role: u.role ?? undefined,
       isActive: u.isActive,
+      regionIds: (u.regions ?? []).map((r) => r.region.id),
       storageQuotaMb: u.storageQuotaMb ?? 3072,
       hotelId: u.hotelId ?? undefined,
       hotelCommissionPercent:
@@ -729,6 +736,43 @@ export default function UsersPage() {
       },
       filters: Array.from(new Set(users.map((u) => u.role).filter(Boolean))).map((t) => ({ text: t!, value: t! })),
       onFilter: (v: any, r: User) => r.role === v,
+    },
+    {
+      title: "Region",
+      key: "regions",
+      render: (_: unknown, r: User) => {
+        const items = (r.regions ?? [])
+          .map((entry) => entry.region)
+          .filter(Boolean);
+        if (items.length === 0) {
+          return <Tag style={{ margin: 0 }}>General</Tag>;
+        }
+        return (
+          <Space size={4} wrap>
+            {items.map((region) => (
+              <Tag
+                key={region.id}
+                color={region.color || "blue"}
+                style={{ margin: 0 }}
+              >
+                {region.name}
+              </Tag>
+            ))}
+          </Space>
+        );
+      },
+      filters: Array.from(
+        new Map(
+          users.flatMap((u) =>
+            (u.regions ?? []).map((entry) => [
+              entry.region.id,
+              entry.region.name,
+            ]),
+          ),
+        ).entries(),
+      ).map(([value, text]) => ({ text, value })),
+      onFilter: (value: any, r: User) =>
+        (r.regions ?? []).some((entry) => entry.region.id === value),
     },
     {
       title: "Crew type",
@@ -1315,6 +1359,23 @@ export default function UsersPage() {
           <Form.Item name="role" label="Role" initialValue="OFFICE">
             <Select options={ROLE_OPTIONS} />
           </Form.Item>
+          <Form.Item
+            name="regionIds"
+            label="Regions / branches"
+            extra="Users see the General board plus only the region tables linked here."
+          >
+            <Select
+              mode="multiple"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="General board only"
+              options={regions.map((region) => ({
+                value: region.id,
+                label: region.name,
+              }))}
+            />
+          </Form.Item>
           <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role}>
             {({ getFieldValue }) =>
               getFieldValue("role") === "TOUR_GUIDE" ? (
@@ -1512,6 +1573,23 @@ export default function UsersPage() {
           )}
           <Form.Item name="isActive" label="Active" valuePropName="checked">
             <Switch />
+          </Form.Item>
+          <Form.Item
+            name="regionIds"
+            label="Regions / branches"
+            extra="Users see the General board plus only the region tables linked here."
+          >
+            <Select
+              mode="multiple"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="General board only"
+              options={regions.map((region) => ({
+                value: region.id,
+                label: region.name,
+              }))}
+            />
           </Form.Item>
           {editingUser?.id !== me?.id && (
             <Form.Item
@@ -1719,6 +1797,23 @@ export default function UsersPage() {
               <Descriptions.Item label="Email">{detailUser.email}</Descriptions.Item>
               <Descriptions.Item label="Role">
                 {detailUser.role ? <Tag color={colorFor(detailUser.role)}>{detailUser.role}</Tag> : <Tag color="red">None</Tag>}
+              </Descriptions.Item>
+              <Descriptions.Item label="Region / branch">
+                {(detailUser.regions ?? []).length === 0 ? (
+                  <Tag style={{ margin: 0 }}>General</Tag>
+                ) : (
+                  <Space size={4} wrap>
+                    {(detailUser.regions ?? []).map((entry) => (
+                      <Tag
+                        key={entry.region.id}
+                        color={entry.region.color || "blue"}
+                        style={{ margin: 0 }}
+                      >
+                        {entry.region.name}
+                      </Tag>
+                    ))}
+                  </Space>
+                )}
               </Descriptions.Item>
               <Descriptions.Item label="Crew type">{crewTypeTag(detailUser)}</Descriptions.Item>
 

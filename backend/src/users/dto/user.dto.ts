@@ -49,6 +49,11 @@ export class CreateUserDto {
   permissionIds?: string[];
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  regionIds?: string[];
+
+  @IsOptional()
   @IsString()
   hotelId?: string | null;
 
@@ -165,6 +170,11 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   permissionIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  regionIds?: string[];
 }
 
 export class UpdateUserRoleDto {

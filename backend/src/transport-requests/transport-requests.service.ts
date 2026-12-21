@@ -67,7 +67,7 @@ type PickupBooking = {
   hotelName?: string | null;
   address?: string | null;
   totalPax?: number | null;
-  lateBooking?: boolean | null;
+  regionalBooking?: boolean | null;
 };
 
 const assignmentInclude = {
@@ -1498,7 +1498,7 @@ export class TransportRequestsService {
       afterData: { reason },
       changedBy: null,
     });
-    const expiredMessage = `${assignment.tourName ?? assignment.code ?? 'Tour'} · ${this.formatDateTime(assignment.startDate)} has no provider driver/vehicle. ${reason}. Assign another transportation provider or place the trip on the Waiting List.`;
+    const expiredMessage = `${assignment.tourName ?? assignment.code ?? 'Tour'} · ${this.formatDateTime(assignment.startDate)} has no provider driver/vehicle. ${reason}. Assign another transportation provider.`;
     await this.notifyAdmins('Transport request expired', expiredMessage, {
       kind: 'TRANSPORT_EXPIRED',
       assignmentId: assignment.id,
@@ -1508,7 +1508,7 @@ export class TransportRequestsService {
     await this.sendAlertEmails(assignment, {
       title: 'Transport request expired — assign another provider',
       message:
-        'The provider did not assign a driver and vehicle before the deadline. Assign another provider or use the Waiting List.',
+        'The provider did not assign a driver and vehicle before the deadline. Assign another provider.',
       audience: 'both',
       details: [
         { label: 'Status', value: 'Expired', highlight: true },
@@ -1988,7 +1988,7 @@ export class TransportRequestsService {
       providerRespondedAt: a.providerRespondedAt,
       providerDeadline: a.providerDeadline,
       providerWarningAt: a.providerWarningAt,
-      lateBookings: bookings.filter((b) => b.lateBooking).length,
+      regionalBookings: bookings.filter((b) => b.regionalBooking).length,
       providerRequestNote: a.providerRequestNote,
       providerResponseNote: a.providerResponseNote,
       providerDeclineReason: a.providerDeclineReason,

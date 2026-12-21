@@ -158,34 +158,131 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   min-width: 420px;
 }
 
-.board-card-late {
-  color: #ecfeff !important;
-}
-.board-card-late .ant-card-head {
-  background: rgba(15, 94, 89, 0.5) !important;
-  border-bottom-color: #2dd4bf !important;
-  color: #ccfbf1 !important;
-}
-.board-card-late .ant-card-head-title,
-.board-card-late .ant-typography,
-.board-card-late .board-card-crew,
-.board-card-late .board-booking-table,
-.board-card-late .ant-list-item-meta-title,
-.board-card-late .ant-list-item-meta-description {
-  color: #ecfeff !important;
-}
-.board-card-late .ant-typography-secondary,
-.board-card-late .board-bk-field::before {
-  color: #99f6e4 !important;
-}
-.board-card-late .board-bk-row {
-  border-bottom-color: rgba(153, 246, 228, 0.18) !important;
-}
-.board-card-late-tour {
+.board-card-regional-tour {
   max-width: 100%;
 }
-.board-card-late-tour .ant-typography {
+.board-card-regional-tour .ant-typography {
   line-height: 1.3;
+}
+
+/* Booking INFO icons: separate note icon and glowing dollar icon. */
+.board-info-icons {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
+}
+.board-note-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #ad6800;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 3px rgba(250, 173, 20, 0.22),
+    0 0 8px rgba(250, 173, 20, 0.55);
+  animation: board-note-halo 2s ease-in-out infinite;
+}
+@keyframes board-note-halo {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(250, 173, 20, 0.2),
+      0 0 7px rgba(250, 173, 20, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(250, 173, 20, 0.08),
+      0 0 13px rgba(250, 173, 20, 0.8);
+  }
+}
+.board-money-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  background: linear-gradient(135deg, #52c41a 0%, #237804 100%);
+  box-shadow:
+    0 0 0 3px rgba(82, 196, 26, 0.25),
+    0 0 10px rgba(82, 196, 26, 0.65);
+  animation: board-money-halo 1.8s ease-in-out infinite;
+}
+@keyframes board-money-halo {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(82, 196, 26, 0.22),
+      0 0 8px rgba(82, 196, 26, 0.5);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(82, 196, 26, 0.1),
+      0 0 15px rgba(82, 196, 26, 0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-money-icon,
+  .board-note-icon {
+    animation: none;
+  }
+}
+
+/* Long tour names / bus codes must wrap cleanly on every screen size. */
+.board-card-heading {
+  min-width: 0;
+}
+.board-card-heading .ant-tag {
+  max-width: 100%;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+  height: auto;
+}
+.board-bk-ref,
+.board-bk-distance {
+  display: block;
+}
+.board-card-tour {
+  min-width: 140px;
+}
+.board-card-tour .ant-typography {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal !important;
+}
+.dispatch-board-tour-filter .ant-btn {
+  max-width: 100%;
+}
+@media (max-width: 767px) {
+  .board-card-tour {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  .dispatch-board-tour-filter .ant-btn {
+    max-width: 100% !important;
+    white-space: normal;
+    height: auto;
+  }
+  .dispatch-board-tour-filter .ant-btn > span {
+    max-width: 100% !important;
+    white-space: normal !important;
+  }
 }
 
 .assignment-readiness-mobile,
@@ -329,17 +426,28 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   }
 
   .dispatch-board-drawer .ant-drawer-header {
-    padding: 10px 12px;
+    padding: 8px 10px;
   }
   .dispatch-board-drawer .ant-drawer-title {
     font-size: 13px;
     line-height: 18px;
   }
   .dispatch-board-drawer .ant-drawer-body {
+    padding: 4px !important;
+  }
+  .dispatch-board-drawer .dispatch-board-content {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .dispatch-board-drawer .ant-card-head {
+    padding: 8px 10px !important;
+    min-height: 0 !important;
+  }
+  .dispatch-board-drawer .ant-card-body {
     padding: 8px !important;
   }
   .dispatch-board-filter-card .ant-card-body {
-    padding: 10px 10px !important;
+    padding: 8px !important;
   }
   .dispatch-board-filter-card .ant-picker {
     width: 100%;
@@ -373,19 +481,12 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     overflow: visible !important;
     text-overflow: clip !important;
   }
-  .dispatch-board-late-section .ant-card-body {
-    padding: 10px !important;
+  .dispatch-board-region-section .ant-card-body {
+    padding: 8px !important;
   }
   .dispatch-board-schedule {
     width: 100%;
     align-items: flex-start !important;
-  }
-  .dispatch-board-seal-alert .ant-alert-action {
-    width: 100%;
-    margin-top: 8px;
-  }
-  .dispatch-board-seal-alert .ant-alert-action .ant-btn {
-    width: 100%;
   }
   .board-card-crew > div {
     flex: 1 1 100% !important;
@@ -407,8 +508,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     min-width: min(380px, calc(100vw - 24px)) !important;
     max-width: calc(100vw - 24px);
   }
-  .assignment-readiness-drawer .ant-drawer-body,
-  .waiting-list-drawer .ant-drawer-body {
+  .assignment-readiness-drawer .ant-drawer-body {
     padding: 8px !important;
   }
   .assignment-readiness-table {
@@ -433,12 +533,6 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   .assignment-readiness-card .ant-card-body {
     padding: 10px !important;
   }
-  .waiting-list-drawer .ant-space-compact {
-    flex-wrap: wrap;
-  }
-  .waiting-list-drawer .ant-space-compact > * {
-    flex: 1 1 100%;
-  }
 }
 
 @media (max-width: 575px) {
@@ -455,9 +549,10 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   /* Card heading: two tidy rows instead of many wrapped tags. */
   .board-card-heading {
     gap: 6px !important;
-    padding: 6px 8px !important;
+    padding: 6px 6px !important;
   }
   .board-card-code,
+  .board-card-time,
   .board-card-plate,
   .board-card-pax,
   .board-card-status,
@@ -480,22 +575,33 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     font-size: 10px;
   }
 
-  /* Booking rows: fixed row order, compact grid, no giant vertical stack. */
+  /* Booking rows: tidy mini-cards — customer/pax first, pickup in the middle,
+     ref + distance in a clean footer, INFO icons on the right. */
+  .board-booking-table .ant-list-item {
+    padding: 0 !important;
+    border: 1px solid var(--ant-color-border-secondary) !important;
+    border-radius: 10px !important;
+    margin-bottom: 6px;
+    overflow: hidden;
+  }
   .board-bk-row {
     display: grid !important;
-    grid-template-columns: 20px minmax(0, 1fr) auto auto !important;
+    grid-template-columns: 22px minmax(0, 1fr) auto auto !important;
     grid-template-areas:
       "idx cust cust pax"
       ". pickup pickup info"
-      ". ref dist dist";
-    gap: 4px 6px !important;
-    padding: 6px 4px !important;
+      ". ref dist info";
+    gap: 5px 6px !important;
+    padding: 8px 8px !important;
     align-items: center !important;
+    border-bottom: none !important;
+    border-radius: 0 !important;
     min-width: 0 !important;
   }
   .board-bk-arrow,
   .board-bk-index {
     grid-area: idx;
+    align-self: start;
   }
   .board-bk-row-sortable .board-bk-index {
     display: none !important;
@@ -503,18 +609,27 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   .board-bk-customer {
     grid-area: cust;
     flex: 1 1 auto !important;
-    align-items: flex-start;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 2px 6px !important;
+  }
+  .board-bk-customer > .ant-typography:first-child {
+    flex: 0 1 auto !important;
+    font-size: 13px !important;
+    line-height: 1.25 !important;
   }
   .board-bk-pickup {
     grid-area: pickup;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    gap: 2px 8px !important;
-    align-items: center !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+    align-items: flex-start !important;
   }
   .board-bk-info {
     grid-area: info;
-    justify-self: end !important;
+    justify-self: center !important;
+    align-self: center !important;
     width: auto !important;
   }
   .board-bk-ref {
@@ -522,20 +637,32 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     justify-self: start !important;
     text-align: left !important;
     width: auto !important;
+    max-width: 100% !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
+    gap: 6px !important;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.04));
   }
   .board-bk-distance {
     grid-area: dist;
     justify-self: end !important;
     width: auto !important;
+    gap: 5px !important;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.04));
+    font-weight: 600;
   }
   .board-bk-pax {
     grid-area: pax;
     justify-self: end !important;
     min-width: 0 !important;
     width: auto !important;
+    border-radius: 999px !important;
+    font-weight: 700;
   }
   .board-bk-field {
     display: flex;

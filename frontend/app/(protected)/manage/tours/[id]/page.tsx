@@ -80,6 +80,8 @@ interface TourState {
   code?: string;
   name: string;
   type: "PRIVATE_TOUR" | "GROUP_TOUR";
+  regionId?: string | null;
+  region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
   durationDays?: number | null;
   durationValue?: number | null;
@@ -242,6 +244,7 @@ export default function TourItineraryEditorPage() {
       await api.put(`/tours/${params.id}`, {
         name: tour.name,
         type: tour.type,
+        regionId: tour.regionId ?? null,
         thumbnailUrl: tour.thumbnailUrl,
         durationDays: tour.durationDays ?? 1,
         durationValue: tour.durationValue,
@@ -301,6 +304,11 @@ export default function TourItineraryEditorPage() {
           <Flex align="center" gap={12} wrap style={{ flex: "1 1 300px" }}>
             <Flex gap={8} align="center">
               <Tag color="geekblue">{tour.code}</Tag>
+              {tour.region && (
+                <Tag color={tour.region.color || "orange"}>
+                  {tour.region.name}
+                </Tag>
+              )}
               {canEdit ? (
                 <Input
                   style={{ maxWidth: 360, fontWeight: 600 }}

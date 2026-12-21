@@ -12,5 +12,19 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#062A30",
     orientation: "portrait-primary",
     categories: ["travel", "lifestyle"],
+    icons: [
+      {
+        src: "/site-icon?size=192",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/site-icon?size=512",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+    ],
   };
 }

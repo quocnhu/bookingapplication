@@ -65,7 +65,7 @@ export class AssignmentBoardService {
     ]);
     if (!assignment || bookings > 0) return false;
     if (
-      assignment.status !== AssignmentStatus.WAITING_LIST &&
+      assignment.status !== AssignmentStatus.REGIONAL &&
       assignment.status !== AssignmentStatus.DRAFT_ASSIGNED &&
       assignment.status !== AssignmentStatus.PENDING &&
       assignment.status !== AssignmentStatus.TRANSFERRED
@@ -162,15 +162,24 @@ export class AssignmentBoardService {
   }
 
   /**
-   * Late booking after the dispatch seal: hold it on a WAITING_LIST bus for the
-   * same tour/date/type/slot, using the same 12-pax cap and split behavior as
-   * in-time bookings. The booking stays PENDING until an operator places it on
-   * a real bus with free seats, even after the day was sealed at 21:00.
+   * Regional-tour bookings are grouped on a REGIONAL bus for the same
+   * tour/date/type/slot, using the same 12-pax cap and split behavior as
+   * normal bookings. They stay PENDING until an operator places them on a
+   * matching regional bus.
    */
-  async attachToWaitingList(bookingId: string) {
+  async attachToRegionalBus(bookingId: string) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { tour: { select: { name: true, durationDays: true, requiresGuide: true } } },
+      include: {
+        tour: {
+          select: {
+            name: true,
+            durationDays: true,
+            requiresGuide: true,
+            regionId: true,
+          },
+        },
+      },
     });
     if (!booking) return { error: 'BOOKING_NOT_FOUND' as const };
     if (booking.assignmentId) {
@@ -183,7 +192,7 @@ export class AssignmentBoardService {
 
     const range = this.dispatchPolicy.dayRange(booking.startingDate);
     const tourName =
-      booking.tour?.name ?? booking.tourName ?? 'Late booking';
+      booking.tour?.name ?? booking.tourName ?? 'Regional booking';
     const durationDays = Math.max(1, booking.tour?.durationDays ?? 1);
     const endDate = new Date(range.start);
     endDate.setDate(endDate.getDate() + Math.max(1, durationDays - 1));
@@ -191,7 +200,7 @@ export class AssignmentBoardService {
 
     const candidates = await this.prisma.assignment.findMany({
       where: {
-        status: AssignmentStatus.WAITING_LIST,
+        status: AssignmentStatus.REGIONAL,
         tourName,
         tourType: booking.tourType ?? null,
         startDate: { gte: range.start, lte: range.end },
@@ -212,26 +221,51 @@ export class AssignmentBoardService {
       return slots.length === 0 || slots.includes(requestedSlot);
     };
 
-    let waiting = candidates.find((a) => sameSlot(a) && this.canFit(a, booking.totalPax ?? 0)) ?? null;
+    let regionalBus =
+      candidates.find(
+        (a) => sameSlot(a) && this.canFit(a, booking.totalPax ?? 0),
+      ) ?? null;
     let created = false;
-    if (!waiting) {
+    if (!regionalBus) {
+      // Name region buses like General: "Group Bus - N" / "Priv Bus - N",
+      // numbered 1..x per region/day.
+      const label =
+        booking.tourType === TourType.PRIVATE_TOUR ? 'Priv' : 'Group';
+      const codePrefix = `${label} Bus - `;
+      const regionTours = booking.tour?.regionId
+        ? await this.prisma.tour.findMany({
+            where: { regionId: booking.tour.regionId },
+            select: { name: true },
+          })
+        : [];
+      const regionTourNames = regionTours.length
+        ? regionTours.map((tour) => tour.name)
+        : [tourName];
       const existing = await this.prisma.assignment.findMany({
-        where: { code: { startsWith: 'Waiting List Bus' } },
+        where: {
+          status: AssignmentStatus.REGIONAL,
+          tourName: { in: regionTourNames },
+          code: { startsWith: codePrefix },
+          startDate: { gte: range.start, lte: range.end },
+        },
         select: { code: true },
       });
       const numbers = existing
         .map((row) => {
-          const match = /Waiting List Bus\s*(\d+)/i.exec(row.code ?? '');
+          const match = new RegExp(
+            `^${label} Bus\\s*-\\s*(\\d+)`,
+            'i',
+          ).exec(row.code ?? '');
           return match ? Number(match[1]) : 0;
         })
         .filter((value) => Number.isFinite(value));
       const nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
-      const createdWaiting = await this.prisma.assignment.create({
+      const createdRegional = await this.prisma.assignment.create({
         data: {
-          code: `Waiting List Bus ${nextNumber} — ${tourName}`,
+          code: `${label} Bus - ${nextNumber}`,
           startDate: range.start,
           endDate,
-          status: AssignmentStatus.WAITING_LIST,
+          status: AssignmentStatus.REGIONAL,
           origin: AssignmentOrigin.AUTO_ASSIGN,
           executionMode:
             booking.tour?.requiresGuide === false
@@ -241,31 +275,31 @@ export class AssignmentBoardService {
           tourName,
           durationDays,
           totalPax: 0,
-          createdWho: 'Automatic System (late booking)',
+          createdWho: 'Automatic System (regional tour)',
         },
         include: {
           bookings: { select: { id: true, totalPax: true, departureTime: true } },
           vehicle: { select: { capacity: true } },
         },
       });
-      waiting = createdWaiting;
+      regionalBus = createdRegional;
       created = true;
     }
 
     await this.attachBooking(
-      waiting.id,
+      regionalBus.id,
       bookingId,
       BookingStatus.PENDING,
     );
-    await this.refreshSummary(waiting.id);
+    await this.refreshSummary(regionalBus.id);
     await this.prisma.booking.update({
       where: { id: bookingId },
-      data: { lateBooking: true },
+      data: { regionalBooking: true },
     });
     await this.auditService.log({
       entityType: 'Assignment',
-      entityId: waiting.id,
-      action: 'WAITING_LIST_ATTACH',
+      entityId: regionalBus.id,
+      action: 'REGIONAL_ATTACH',
       afterData: {
         bookingId,
         bookingRef: booking.bookingRef,
@@ -273,8 +307,7 @@ export class AssignmentBoardService {
       },
     });
     return {
-      waitingList: true as const,
-      assignmentId: waiting.id,
+      assignmentId: regionalBus.id,
       created,
     };
   }

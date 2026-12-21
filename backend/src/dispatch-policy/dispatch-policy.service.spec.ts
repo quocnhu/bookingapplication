@@ -67,7 +67,7 @@ describe('DispatchPolicyService', () => {
     expect(service.windowOrderIsValid('22:00', '21:00')).toBe(false);
   });
 
-  it('seals the date at the cutoff in both Manual and Auto mode', async () => {
+  it('never seals the date at the cutoff in either Manual or Auto mode', async () => {
     const departure = '2026-11-23T00:00:00.000Z';
     const auto = serviceWith({
       assignMode: AssignmentOrigin.AUTO_ASSIGN,
@@ -85,7 +85,9 @@ describe('DispatchPolicyService', () => {
     expect((await manual.getSealInfo(departure)).sealed).toBe(false);
 
     jest.setSystemTime(new Date('2026-11-22T14:01:00.000Z'));
-    expect((await auto.getSealInfo(departure)).sealed).toBe(true);
-    expect((await manual.getSealInfo(departure)).sealed).toBe(true);
+    expect((await auto.getSealInfo(departure)).sealed).toBe(false);
+    expect((await manual.getSealInfo(departure)).sealed).toBe(false);
+    expect((await auto.getSealInfo(departure)).urgent).toBe(false);
+    expect((await auto.isSealed(departure))).toBe(false);
   });
 });

@@ -27,12 +27,14 @@ import {
   MAX_FILE_SIZE,
 } from '@/common/utils/file-validation.util';
 import { uniqueTourSlug } from './slug.util';
+import { RegionsService } from '@/regions/regions.service';
 
 @Injectable()
 export class ToursService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly regionsService: RegionsService,
     @Inject(STORAGE) private readonly storage: FileStorage,
   ) {}
 
@@ -54,6 +56,7 @@ export class ToursService {
           typePrices: true,
           privatePaxPrices: { orderBy: { pax: 'asc' } },
           categories: { include: { category: true } },
+          region: { select: { id: true, name: true, color: true } },
         },
         orderBy: { name: 'asc' },
         skip: (page - 1) * limit,
@@ -73,6 +76,7 @@ export class ToursService {
         privatePaxPrices: { orderBy: { pax: 'asc' } },
         categories: { include: { category: true } },
         prices: { include: { provider: true } },
+        region: { select: { id: true, name: true, color: true } },
       },
     });
     if (!tour) throw new NotFoundException('Tour not found');
@@ -94,6 +98,7 @@ export class ToursService {
         privatePaxPrices: { orderBy: { pax: 'asc' } },
         categories: { include: { category: true } },
         prices: { include: { provider: true } },
+        region: { select: { id: true, name: true, color: true } },
       },
     });
     if (!tour) throw new NotFoundException('Tour not found');
@@ -104,11 +109,21 @@ export class ToursService {
     };
   }
 
+  private async assertRegionExists(regionId?: string | null) {
+    if (!regionId) return;
+    const region = await this.prisma.region.findUnique({
+      where: { id: regionId },
+      select: { id: true },
+    });
+    if (!region) throw new BadRequestException('Region not found');
+  }
+
   async create(dto: CreateTourDto) {
     const existing = await this.prisma.tour.findUnique({
       where: { name: dto.name },
     });
     if (existing) throw new ConflictException('Tour name already exists');
+    await this.assertRegionExists(dto.regionId);
     let code = dto.code;
     if (code) {
       const dup = await this.prisma.tour.findUnique({ where: { code } });
@@ -338,6 +353,9 @@ export class ToursService {
 
   async update(id: string, dto: UpdateTourDto) {
     const before = await this.findOne(id);
+    if (dto.regionId !== undefined) {
+      await this.assertRegionExists(dto.regionId);
+    }
     if (dto.code && dto.code !== before.code) {
       const dup = await this.prisma.tour.findFirst({
         where: { code: dto.code, id: { not: id } },
@@ -376,6 +394,10 @@ export class ToursService {
         ? undefined
         : await this.resolveCategoryLinks(categoryIds, primaryCategoryId);
     const durationDays = this.resolveDurationDays(dto);
+    const regionRemoved =
+      dto.regionId !== undefined &&
+      before.regionId !== null &&
+      dto.regionId !== before.regionId;
     await this.prisma.$transaction([
       this.prisma.tour.update({
         where: { id },
@@ -457,6 +479,14 @@ export class ToursService {
           ]
         : []),
     ]);
+    if (regionRemoved && !dto.regionId) {
+      // Moving a tour out of its region → merge its regional buses/bookings
+      // back into the General board as normal Group Buses.
+      await this.regionsService.mergeToursToGeneral(
+        [before.name, dto.name ?? before.name],
+        null,
+      );
+    }
     const tour = await this.findOne(id);
     await this.auditService.log({
       entityType: 'Tour',

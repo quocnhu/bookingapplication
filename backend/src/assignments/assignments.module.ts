@@ -4,7 +4,7 @@ import { AssignmentsService } from './assignments.service';
 import { AutoDispatchCron } from './auto-dispatch.cron';
 import { TourReminderCron } from './tour-reminder.cron';
 import { PickupReminderCron } from './pickup-reminder.cron';
-import { WaitingListCron } from './waiting-list.cron';
+import { RegionalBookingsCron } from './regional-bookings.cron';
 import { DispatchReadinessCron } from './dispatch-readiness.cron';
 import { AuditModule } from '@/audit/audit.module';
 import { LeavesModule } from '@/leaves/leaves.module';
@@ -28,7 +28,7 @@ import { TransportRequestsModule } from '@/transport-requests/transport-requests
     AutoDispatchCron,
     TourReminderCron,
     PickupReminderCron,
-    WaitingListCron,
+    RegionalBookingsCron,
     DispatchReadinessCron,
   ],
   exports: [AssignmentsService],

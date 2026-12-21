@@ -4,11 +4,14 @@ import {
   Get,
   Post,
   Put,
+  Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import { CompanyProfileService } from './company-profile.service';
 import { UpdateCompanyProfileDto } from './dto/update-company-profile.dto';
 import { Permissions } from '@/common/decorators/permissions.decorator';
@@ -50,6 +53,28 @@ export class CompanyProfileController {
       latitude: profile.rootLatitude,
       longitude: profile.rootLongitude,
     };
+  }
+
+  /**
+   * Square PNG site icon / favicon generated from the company logo.
+   * Google Search requires a square icon (at least 48×48); the wide wordmark
+   * logo itself cannot be used directly as a favicon.
+   */
+  @Public()
+  @Get('icon')
+  async icon(
+    @Query('size') size: string | undefined,
+    @Res() res: Response,
+  ) {
+    const buffer = await this.companyProfileService.getIconPng(size);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=3600, stale-while-revalidate=86400',
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(buffer);
   }
 
   /** Readable by every logged-in user (the accounting department prints the settlement voucher). */

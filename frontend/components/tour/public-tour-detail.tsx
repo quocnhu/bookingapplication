@@ -8,7 +8,6 @@ import {
   AutoComplete,
   Button,
   Card,
-  Checkbox,
   Col,
   DatePicker,
   Descriptions,
@@ -201,7 +200,6 @@ export default function PublicTourDetail({
   const [payChoice, setPayChoice] = useState<"paynow" | "paylater">("paynow");
   const [quote, setQuote] = useState<any>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
-  const [quoteRefreshKey, setQuoteRefreshKey] = useState(0);
   const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
   const [guestAccessToken, setGuestAccessToken] = useState<string | null>(null);
   const [paypalEnabled, setPaypalEnabled] = useState<boolean | null>(null);
@@ -364,7 +362,6 @@ export default function PublicTourDetail({
     watchedPax,
     watchedDate,
     createdBookingId,
-    quoteRefreshKey,
   ]);
 
   const openBooking = () => {
@@ -400,7 +397,7 @@ export default function PublicTourDetail({
     if (step === 1) {
       return ["customerName", "phone", "mail", "hotelName", "address"];
     }
-    return quote?.lateBooking ? ["lateAcknowledged"] : [];
+    return [];
   };
 
   const goToNextStep = async () => {
@@ -437,53 +434,32 @@ export default function PublicTourDetail({
         );
         return;
       }
-      if (quote?.lateBooking && !values.lateAcknowledged) {
-        message.error(
-          "Please confirm that you understand this is a late booking.",
-        );
-        return;
-      }
       const bookingValues: Record<string, any> = { ...values };
-      delete bookingValues.lateAcknowledged;
       const payload = {
         ...bookingValues,
         tourId: tour?.id,
         startingDate: values.startingDate?.format("YYYY-MM-DD"),
         payLater: payChoice === "paylater" && !!user,
-        lateBooking: !!quote?.lateBooking,
         paymentNote:
           payChoice === "paylater" && user
             ? "Customer selected pay later on the website."
             : undefined,
       };
       const res = await api.post("/bookings/website", payload);
-      if (quote?.lateBooking) {
-        message.success(
-          `Booking ${res.data.booking?.bookingRef ?? ""} joined the waiting list. We will email you once your late request is accepted or a seat is confirmed.`,
-        );
-      }
       if (payChoice === "paylater") {
-        if (!quote?.lateBooking) {
-          message.success(
-            `Booking ${res.data.booking?.bookingRef ?? ""} submitted. Payment is due at the end of the tour.`,
-          );
-        }
+        message.success(
+          `Booking ${res.data.booking?.bookingRef ?? ""} submitted. Payment is due at the end of the tour.`,
+        );
         setBookingOpen(false);
       } else {
         setCreatedBookingId(res.data.booking?.id ?? null);
         setGuestAccessToken(res.data.guestAccessToken ?? null);
         message.success(
-          quote?.lateBooking
-            ? "Booking held. Complete the PayPal payment below."
-            : "Booking created. Complete the PayPal payment below.",
+          "Booking created. Complete the PayPal payment below.",
         );
       }
     } catch (e) {
-      const text = getErrorMessage(e, "Failed to submit booking");
-      if (text.toLowerCase().includes("late-booking option")) {
-        setQuoteRefreshKey((key) => key + 1);
-      }
-      message.error(text);
+      message.error(getErrorMessage(e, "Failed to submit booking"));
     } finally {
       setSavingBooking(false);
     }
@@ -1386,46 +1362,6 @@ export default function PublicTourDetail({
               <Typography.Text strong style={{ display: "block", marginBottom: 12 }}>
                 Step 3 of 3 · Review & payment
               </Typography.Text>
-              {quote?.lateBooking ? (
-                <Alert
-                  type="warning"
-                  showIcon
-                  style={{ marginBottom: 12 }}
-                  message="Late booking — waiting list"
-                  description={`This departure was sealed at ${quote.dispatchCutoffTime ?? "the dispatch cutoff"}. Your booking will wait on a waiting-list bus and we will email you when it is accepted or a seat is confirmed. If no seat is available, the booking can be cancelled.`}
-                />
-              ) : quote?.urgentBooking ? (
-                <Alert
-                  type="info"
-                  showIcon
-                  style={{ marginBottom: 12 }}
-                  message="Urgent booking"
-                  description={`This departure is close to the daily ${quote.dispatchCutoffTime ?? "dispatch"} cutoff. Please complete your booking now so we can arrange the bus and driver.`}
-                />
-              ) : null}
-              {quote?.lateBooking && (
-                <Form.Item
-                  name="lateAcknowledged"
-                  valuePropName="checked"
-                  rules={[
-                    {
-                      validator: (_, value) =>
-                        value
-                          ? Promise.resolve()
-                          : Promise.reject(
-                              new Error(
-                                "Please confirm that you understand this is a late booking.",
-                              ),
-                            ),
-                    },
-                  ]}
-                >
-                  <Checkbox>
-                    I understand this is a late booking. The tour is not
-                    confirmed until the travel agent accepts it by email.
-                  </Checkbox>
-                </Form.Item>
-              )}
               <Descriptions
                 size="small"
                 column={2}

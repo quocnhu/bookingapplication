@@ -74,6 +74,7 @@ export class UsersService {
     },
     roles: { include: { role: true } },
     permissions: { include: { permission: true } },
+    regions: { include: { region: { select: { id: true, name: true, color: true } } } },
   };
 
   async findAll(query: QueryUserDto, actor: AuthenticatedUser): Promise<PaginatedResult<any>> {
@@ -132,6 +133,15 @@ export class UsersService {
     if (existing) throw new ConflictException('Email already registered');
     const passwordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
     const role = dto.role ?? RoleType.OFFICE;
+    const regionIds = [...new Set(dto.regionIds ?? [])];
+    if (regionIds.length > 0) {
+      const count = await this.prisma.region.count({
+        where: { id: { in: regionIds } },
+      });
+      if (count !== regionIds.length) {
+        throw new NotFoundException('Region not found');
+      }
+    }
     const data: any = {
       email: dto.email,
       name: dto.name,
@@ -143,6 +153,9 @@ export class UsersService {
         : undefined,
       permissions: dto.permissionIds?.length
         ? { create: dto.permissionIds.map((permissionId) => ({ permissionId })) }
+        : undefined,
+      regions: regionIds.length
+        ? { create: regionIds.map((regionId) => ({ regionId })) }
         : undefined,
     };
 
@@ -281,6 +294,19 @@ export class UsersService {
     if (dto.permissionIds !== undefined) {
       await this.prisma.userPermission.deleteMany({ where: { userId: id } });
       data.permissions = { create: dto.permissionIds.map((permissionId) => ({ permissionId })) };
+    }
+    if (dto.regionIds !== undefined) {
+      const regionIds = [...new Set(dto.regionIds)];
+      if (regionIds.length > 0) {
+        const count = await this.prisma.region.count({
+          where: { id: { in: regionIds } },
+        });
+        if (count !== regionIds.length) {
+          throw new NotFoundException('Region not found');
+        }
+      }
+      await this.prisma.userRegion.deleteMany({ where: { userId: id } });
+      data.regions = { create: regionIds.map((regionId) => ({ regionId })) };
     }
     await this.prisma.user.update({ where: { id }, data });
     const hotelIdForCommission = dto.hotelId !== undefined ? (dto.hotelId || null) : existing.hotelId;

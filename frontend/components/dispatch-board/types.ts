@@ -20,10 +20,10 @@ export interface BookingItem {
   longitude?: number | null;
   notes?: string | null;
   status?: string; // Booking status: PENDING, ASSIGNED, CANCELED
-  lateBooking?: boolean;
+  regionalBooking?: boolean;
   tourType?: string | null; // PRIVATE_TOUR | GROUP_TOUR
   // Provenance: the bus it was moved out of (keeps the red colour on the board).
-  // The code is kept as text because an emptied waiting-list bus is deleted.
+  // The code is kept as text because an emptied regional bus is deleted.
   movedFromBus?: { code?: string; vehicle?: { plateNumber?: string } } | null;
   movedFromBusCode?: string | null;
 }
@@ -73,7 +73,11 @@ export interface BoardItem {
   status: string;
   departureTime?: string | null;
   departureBucket?: "MORNING" | "AFTERNOON" | "EVENING" | "UNSCHEDULED";
-  lateBookings?: number;
+  regionalBookings?: number;
+  /** Region/branch this bus belongs to (from its tour). Null = General board. */
+  regionId?: string | null;
+  regionName?: string | null;
+  regionColor?: string | null;
   groupRef?: string | null;
   executionMode?: AssignmentExecutionMode;
   partnerStatus?: PartnerHandoffStatus | null;
@@ -208,10 +212,34 @@ export interface BoardCrew {
 }
 
 // Separate colour for crew on leave - easier for admins to spot on the board.
+// Separate colour for crew on leave - easier for admins to spot on the board.
 export const LEAVE_COLOR = "#fa541c";
 
+/** Human label for an assignment status (REGIONAL is a regional bus). */
+export function assignmentStatusLabel(status?: string | null): string {
+  if (!status) return "";
+  // Backward-compatible with any cached payload from before REGIONAL.
+  if (status === "WAITING_LIST" || status === "REGIONAL") return "REGIONAL";
+  return status.replace(/_/g, " ");
+}
+
+/** Highlight colours for departure slots (shared by bus badge + time filter). */
+export const TIME_SLOT_COLORS: Record<string, string> = {
+  "05:00": "#faad14",
+  "07:30": "#fa8c16",
+  "08:00": "#722ed1",
+  "09:30": "#1677ff",
+  "12:00": "#13c2c2",
+  "13:00": "#eb2f96",
+  "15:00": "#2f54eb",
+};
+
+export function timeSlotColor(time?: string | null): string {
+  return TIME_SLOT_COLORS[(time ?? "").trim()] ?? "#595959";
+}
+
 export const STATUS_COLORS: Record<string, string> = {
-  WAITING_LIST: "orange",
+  REGIONAL: "orange",
   DRAFT_ASSIGNED: "gold",
   PENDING: "orange",
   TRANSFERRED: "volcano",

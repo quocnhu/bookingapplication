@@ -28,8 +28,8 @@ const HCM_TIMEZONE = 'Asia/Ho_Chi_Minh';
 /**
  * At 20:00 the day before departure, email Admin/Office one table of tomorrow's
  * buses and every empty slot left on them (unconfirmed freelance guides,
- * missing crew/vehicle, unresolved provider requests, unpaid bookings, waiting
- * list), and also send the same summary as an in-app notification. It is a
+ * missing crew/vehicle, unresolved provider requests, unpaid bookings,
+ * regional bookings), and also send the same summary as an in-app notification. It is a
  * one-way warning: changes are made on the dispatch board. Runs in both Manual
  * and Auto mode.
  */
@@ -83,7 +83,7 @@ export class DispatchReadinessCron {
         startDate: { gte: range.start, lte: range.end },
         status: {
           in: [
-            AssignmentStatus.WAITING_LIST,
+            AssignmentStatus.REGIONAL,
             AssignmentStatus.DRAFT_ASSIGNED,
             AssignmentStatus.PENDING,
             AssignmentStatus.TRANSFERRED,
@@ -133,7 +133,7 @@ export class DispatchReadinessCron {
 
     const crewIssues = new Map<string, string[]>();
     for (const assignment of assignments) {
-      if (assignment.status === AssignmentStatus.WAITING_LIST) continue;
+      if (assignment.status === AssignmentStatus.REGIONAL) continue;
       const issues: string[] = [];
       for (const [kind, userId] of [
         ['guide', assignment.guideId],
@@ -165,7 +165,7 @@ export class DispatchReadinessCron {
     const now = systemNowMs();
     const rows = assignments.map((assignment): DispatchReadinessRow => {
       const issues: string[] = [];
-      const waiting = assignment.status === AssignmentStatus.WAITING_LIST;
+      const regional = assignment.status === AssignmentStatus.REGIONAL;
       const driverOnly =
         assignment.executionMode ===
         AssignmentExecutionMode.COMPANY_DRIVER_ONLY;
@@ -178,7 +178,7 @@ export class DispatchReadinessCron {
         isUnpaidPayPalBooking(booking),
       );
 
-      if (waiting) issues.push('Waiting list — place on an in-time bus');
+      if (regional) issues.push('Regional booking — place on an in-time bus');
       issues.push(...(crewIssues.get(assignment.id) ?? []));
       if (unpaid.length > 0) {
         const refs = unpaid
@@ -190,7 +190,7 @@ export class DispatchReadinessCron {
         );
       }
 
-      if (!waiting) {
+      if (!regional) {
         if (!driverOnly) {
           if (!assignment.guide) {
             issues.push('No guide assigned');

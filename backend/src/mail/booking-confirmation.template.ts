@@ -44,7 +44,6 @@ export interface BookingConfirmationData {
   notes?: string | null;
   tourName?: string | null;
   durationDays?: number | null;
-  lateAccepted?: boolean;
 }
 
 export interface RenderedMail {
@@ -67,7 +66,6 @@ export function renderBookingConfirmation(
 ): RenderedMail {
   const tourName = (data.tourName ?? '').trim() || 'Your tour';
   const bookingRef = data.bookingRef.trim();
-  const isLateAccepted = data.lateAccepted === true;
   const customers = Number(data.totalPax) || 1;
   const total = formatMoney(data.totalAmount, data.currency);
   const date = formatDate(data.startingDate);
@@ -83,12 +81,8 @@ export function renderBookingConfirmation(
 
   const pickupNote = 'Our tour guide will contact you soon to pick you up.';
 
-  const subject = isLateAccepted
-    ? `Late booking ${bookingRef} accepted — ${tourName}`
-    : `Booking ${bookingRef} confirmed — ${tourName}`;
-  const intro = isLateAccepted
-    ? `Thank you for your late booking request with ${companyNameSentence} We have accepted it and are placing it on a suitable bus.`
-    : `Thank you for booking with ${companyNameSentence} Your reservation is confirmed.`;
+  const subject = `Booking ${bookingRef} confirmed — ${tourName}`;
+  const intro = `Thank you for booking with ${companyNameSentence} Your reservation is confirmed.`;
 
   const text = [
     `Hello ${data.customerName?.trim() || 'there'},`,
@@ -133,7 +127,7 @@ export function renderBookingConfirmation(
             <tr>
               <td style="background:linear-gradient(135deg,#22D3EE,#3B82F6);padding:26px 28px">
                 <div style="font-size:22px;font-weight:700;color:#062A30;letter-spacing:0.4px">${escapeHtml(companyName)}</div>
-                <div style="margin-top:6px;font-size:14px;color:#062A30;opacity:0.85">${isLateAccepted ? 'Late booking accepted' : 'Booking confirmation'}</div>
+                <div style="margin-top:6px;font-size:14px;color:#062A30;opacity:0.85">Booking confirmation</div>
               </td>
             </tr>
             <tr>
@@ -187,7 +181,7 @@ export function renderBookingConfirmation(
             </tr>
           </table>
           <div style="max-width:620px;margin-top:12px;font-size:11px;color:#8a9aa8;text-align:center">
-            This ${isLateAccepted ? 'acceptance' : 'confirmation'} was sent because a tour was ${isLateAccepted ? 'requested late' : 'booked'} with ${escapeHtml(companyName)}.
+            This confirmation was sent because a tour was booked with ${escapeHtml(companyName)}.
           </div>
         </td>
       </tr>

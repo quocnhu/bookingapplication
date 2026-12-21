@@ -28,8 +28,10 @@ function renderItems(props: {
   recallCutoff?: string;
   dispatchOpenTime?: string;
   dispatchCutoffTime?: string;
+  dispatchWindowEnabled?: boolean;
   readOnly?: boolean;
   sealed?: boolean;
+  moneyRefreshKey?: number;
   onConfirm: (assignment: BoardItem) => void;
   onDispatch: (assignment: BoardItem) => void;
   onRecall: (assignment: BoardItem) => void;
@@ -72,8 +74,10 @@ function renderItems(props: {
       recallCutoff={props.recallCutoff}
       dispatchOpenTime={props.dispatchOpenTime}
       dispatchCutoffTime={props.dispatchCutoffTime}
+      dispatchWindowEnabled={props.dispatchWindowEnabled}
       readOnly={props.readOnly}
       sealed={props.sealed}
+      moneyRefreshKey={props.moneyRefreshKey}
       onConfirm={props.onConfirm}
       onDispatch={props.onDispatch}
       onRecall={props.onRecall}
@@ -160,8 +164,10 @@ export default function BoardColumn({
   recallCutoff,
   dispatchOpenTime,
   dispatchCutoffTime,
+  dispatchWindowEnabled,
   readOnly,
   sealed,
+  moneyRefreshKey,
   groupByDeparture,
   onConfirm,
   onDispatch,
@@ -190,8 +196,10 @@ export default function BoardColumn({
   recallCutoff?: string;
   dispatchOpenTime?: string;
   dispatchCutoffTime?: string;
+  dispatchWindowEnabled?: boolean;
   readOnly?: boolean;
   sealed?: boolean;
+  moneyRefreshKey?: number;
   groupByDeparture?: boolean;
   onConfirm: (assignment: BoardItem) => void;
   onDispatch: (assignment: BoardItem) => void;
@@ -268,8 +276,10 @@ export default function BoardColumn({
           recallCutoff,
           dispatchOpenTime,
           dispatchCutoffTime,
+          dispatchWindowEnabled,
           readOnly,
           sealed,
+          moneyRefreshKey,
           onConfirm,
           onDispatch,
           onRecall,

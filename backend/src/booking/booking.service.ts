@@ -391,17 +391,6 @@ export class BookingService {
       // An unpaid online booking must not occupy a bus or crew. The PayPal
       // capture path re-enqueues the assignment once the money is confirmed.
       if (isUnpaidPayPalBooking(booking)) return;
-      if (!booking.lateBooking) {
-        const seal = await this.dispatchPolicy.getSealInfo(
-          booking.startingDate,
-        );
-        if (seal.sealed) {
-          await this.prisma.booking.update({
-            where: { id: booking.id },
-            data: { lateBooking: true },
-          });
-        }
-      }
       await this.assignmentQueue.enqueue(booking.id);
     }
   }
@@ -843,47 +832,6 @@ export class BookingService {
     return updated;
   }
 
-  /** Confirm a late/waiting-list booking by email before it is placed on a bus. */
-  async sendLateAcceptedMail(id: string, actor: AuthenticatedUser) {
-    const booking = await this.prisma.booking.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        bookingRef: true,
-        lateBooking: true,
-        status: true,
-        mail: true,
-      },
-    });
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
-    if (!booking.lateBooking) {
-      throw new BadRequestException('Only late bookings can be accepted by mail');
-    }
-    if (booking.status === BookingStatus.CANCELED) {
-      throw new BadRequestException('Canceled bookings cannot be accepted');
-    }
-
-    const result = await this.mail.sendBookingConfirmation(id, 'lateAccepted');
-    await this.auditService.log({
-      entityType: 'Booking',
-      entityId: id,
-      action: 'LATE_ACCEPTED_MAIL',
-      afterData: {
-        bookingRef: booking.bookingRef,
-        to: booking.mail,
-        result,
-      },
-      changedBy: actor.id,
-    });
-    return {
-      bookingRef: booking.bookingRef,
-      recipient: booking.mail,
-      ...result,
-    };
-  }
-
   /** Re-send the tourist confirmation template after SMTP was fixed or a send failed. */
   async resendBookingConfirmation(id: string, actor: AuthenticatedUser) {
     const booking = await this.prisma.booking.findUnique({
@@ -1044,9 +992,8 @@ export class BookingService {
       Math.round(unit * (1 - discountPercent / 100) * 100) / 100;
     const totalAmount = Math.round(unitPrice * totalPax * 100) / 100;
 
-    const seal = startingDate
-      ? await this.dispatchPolicy.getSealInfo(startingDate)
-      : null;
+    // Departure dates are never sealed — bookings are accepted at any time and
+    // attached to unfull buses (or routed to their region table).
     return {
       tourId: tour.id,
       tourName: tour.name,
@@ -1061,10 +1008,10 @@ export class BookingService {
       privatePaxOptions: tour.privatePaxPrices
         .filter((tier) => Number(tier.pricePerPerson) > 0)
         .map((tier) => tier.pax),
-      lateBooking: seal?.sealed ?? false,
-      urgentBooking: seal?.urgent ?? false,
-      dispatchCutoffAt: seal?.cutoffAt ?? null,
-      dispatchCutoffTime: seal?.cutoffTime ?? null,
+      regionalBooking: false,
+      urgentBooking: false,
+      dispatchCutoffAt: null,
+      dispatchCutoffTime: null,
     };
   }
 
@@ -1100,12 +1047,6 @@ export class BookingService {
     const start = new Date(dto.startingDate);
     if (Number.isNaN(start.getTime())) {
       throw new BadRequestException('Invalid start date');
-    }
-    const seal = await this.dispatchPolicy.getSealInfo(start);
-    if (seal.sealed && !dto.lateBooking) {
-      throw new BadRequestException(
-        `This departure is closed for normal bookings after ${seal.cutoffTime}. Tick the late-booking option to join the waiting list and get a reply once it is accepted or a seat is confirmed.`,
-      );
     }
     const range = this.dispatchPolicy.dayRange(start);
     if (!isGuest) {
@@ -1158,12 +1099,10 @@ export class BookingService {
       totalAmount: quote.totalAmount,
       currency: quote.currency,
       customerUserId: actor?.id ?? undefined,
-      lateBooking: seal.sealed,
     } as CreateBookingDto & {
       totalAmount: number;
       currency: string;
       customerUserId?: string;
-      lateBooking: boolean;
     };
     const booking = await this.create(payload, actor);
     let guestAccessToken: string | undefined;
@@ -1173,7 +1112,7 @@ export class BookingService {
     // Pay-later bookings are confirmed at creation, so the tourist receives the
     // confirmation template immediately. PayPal bookings get it after capture
     // (see PaymentService.markCaptured), once the payment is actually paid.
-    if (payLater && !seal.sealed) {
+    if (payLater) {
       void this.mail.sendBookingConfirmation(booking.id);
     }
     return { booking, quote, guestAccessToken };
@@ -1251,9 +1190,13 @@ export class BookingService {
     let bookingRef = submitted || this.randomBookingRef(dto.tourType);
     let booking: Booking | null = null;
 
-    const seal = dto.startingDate
-      ? await this.dispatchPolicy.getSealInfo(dto.startingDate)
+    const tourForRouting = dto.tourId
+      ? await this.prisma.tour.findUnique({
+          where: { id: dto.tourId },
+          select: { regionId: true },
+        })
       : null;
+    const isRegionalBooking = !!tourForRouting?.regionId;
     const hotel = await this.resolveHotelForBooking(
       (dto as any).hotelId,
       dto.hotelName,
@@ -1264,7 +1207,7 @@ export class BookingService {
         const data: any = {
           ...dto,
           bookingRef,
-          lateBooking: !!(seal?.sealed || (dto as any).lateBooking),
+          regionalBooking: isRegionalBooking,
           hotelId: hotel?.id ?? null,
           hotelCommissionPercent: hotel?.commissionPercent ?? null,
         };
@@ -1575,8 +1518,15 @@ export class BookingService {
       parent.tour?.requiresGuide === false
         ? AssignmentExecutionMode.COMPANY_DRIVER_ONLY
         : AssignmentExecutionMode.COMPANY_GUIDED;
+    const dayStart = new Date(startDate);
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
     const existing = await this.prisma.assignment.findMany({
-      where: { code: { startsWith: 'Priv Bus -' } },
+      where: {
+        code: { startsWith: 'Priv Bus -' },
+        startDate: { gte: dayStart, lt: dayEnd },
+      },
       select: { code: true },
     });
     const numbers = existing

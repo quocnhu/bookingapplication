@@ -282,9 +282,6 @@ export class CreateWebsiteBookingDto {
   @IsBoolean()
   payLater?: boolean;
 
-  @IsOptional()
-  @IsBoolean()
-  lateBooking?: boolean;
 
   @IsOptional()
   @IsString()

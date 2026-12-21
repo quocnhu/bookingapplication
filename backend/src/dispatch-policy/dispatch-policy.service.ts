@@ -8,6 +8,7 @@ export const AUTO_DISPATCH_CRON_KEY = 'autoDispatchCron';
 export const AUTO_MODE_ACTIVATED_AT_KEY = 'autoModeActivatedAt';
 export const ASSIGN_MODE_KEY = 'assignMode';
 export const DISPATCH_OPEN_KEY = 'dispatchOpenTime';
+export const DISPATCH_WINDOW_ENABLED_KEY = 'dispatchWindowEnabled';
 export const DEFAULT_AUTO_DISPATCH_CRON = '0 21 * * *';
 export const DEFAULT_DISPATCH_CUTOFF = '21:00';
 export const DEFAULT_DISPATCH_OPEN = '12:00';
@@ -21,6 +22,7 @@ export interface SealInfo {
   sealed: boolean;
   urgent: boolean;
   autoMode: boolean;
+  windowEnabled: boolean;
   cutoffTime: string;
   cutoffAt: string;
   openTime: string;
@@ -39,14 +41,13 @@ export interface DispatchWindow {
 }
 
 /**
- * Single source of truth for the day-before dispatch window and seal.
+ * Single source of truth for the day-before dispatch window.
  *
  * Dispatch opens at 12:00 and closes at the configured cutoff (21:00 by
- * default) on the day BEFORE departure. Once the cutoff passes the departure
- * date is sealed in BOTH Manual and Auto mode: no new bus, passenger change or
- * date change is allowed (only placing a waiting-list booking onto a real bus
- * with free seats). A bus that is dispatched is sealed immediately,
- * independently of the date.
+ * default) on the day BEFORE departure. Departure dates are NOT sealed
+ * anymore: after the cutoff the board stays open, bookings keep flowing onto
+ * buses with free seats (even at night), and the scheduled crew/dispatch jobs
+ * keep sending the same notification mails as before.
  */
 @Injectable()
 export class DispatchPolicyService {
@@ -62,6 +63,7 @@ export class DispatchPolicyService {
             AUTO_DISPATCH_CRON_KEY,
             AUTO_MODE_ACTIVATED_AT_KEY,
             DISPATCH_OPEN_KEY,
+            DISPATCH_WINDOW_ENABLED_KEY,
           ],
         },
       },
@@ -80,6 +82,8 @@ export class DispatchPolicyService {
     const openTime = `${String(openHours).padStart(2, '0')}:${String(openMinutes).padStart(2, '0')}`;
     const activatedRaw = map.get(AUTO_MODE_ACTIVATED_AT_KEY);
     const activatedAt = activatedRaw ? new Date(activatedRaw) : null;
+    const windowEnabled =
+      (map.get(DISPATCH_WINDOW_ENABLED_KEY) ?? 'true').toLowerCase() !== 'false';
 
     return {
       autoMode: assignMode === AssignmentOrigin.AUTO_ASSIGN && enabled,
@@ -88,6 +92,7 @@ export class DispatchPolicyService {
       cron,
       cutoffTime: this.cronToCutoff(cron),
       openTime,
+      windowEnabled,
       activatedAt:
         activatedAt && !Number.isNaN(activatedAt.getTime())
           ? activatedAt
@@ -95,7 +100,11 @@ export class DispatchPolicyService {
     };
   }
 
-  /** The seal/urgent state for a departure date. */
+  /**
+   * Dispatch window state for a departure date. `sealed`/`urgent` are kept in
+   * the response shape for the UI but are always false: the day is never
+   * sealed, so late arrivals can still join unfull buses.
+   */
   async getSealInfo(startDate: Date | string): Promise<SealInfo> {
     const mode = await this.getMode();
     const window = this.dispatchWindow(
@@ -103,18 +112,16 @@ export class DispatchPolicyService {
       mode.cutoffTime,
       mode.openTime,
     );
-    const now = systemNowMs();
-    const sealed = now >= window.closesAt.getTime();
-    const urgent = !sealed && now >= window.closesAt.getTime() - 60 * 60 * 1000;
 
     return {
-      sealed,
-      urgent,
+      sealed: false,
+      urgent: false,
       autoMode: mode.autoMode,
+      windowEnabled: mode.windowEnabled,
       cutoffTime: window.cutoffTime,
       cutoffAt: window.closesAt.toISOString(),
       openTime: window.openTime,
-      windowOpen: window.open,
+      windowOpen: mode.windowEnabled ? window.open : true,
       windowOpensAt: window.opensAt.toISOString(),
       activatedAt: mode.activatedAt?.toISOString() ?? null,
       timezone: DISPATCH_TIMEZONE,
@@ -154,13 +161,22 @@ export class DispatchPolicyService {
     };
   }
 
-  /** Async window lookup that includes the stored opening time. */
+  /** Async window lookup that includes the stored opening time. When the
+   *  admin turns the dispatch window off, dispatch/crew writes are always open. */
   async windowFor(
     startDate: Date | string,
     cutoffTime?: string,
   ): Promise<DispatchWindow> {
     const mode = await this.getMode();
-    return this.dispatchWindow(startDate, cutoffTime ?? mode.cutoffTime, mode.openTime);
+    const window = this.dispatchWindow(
+      startDate,
+      cutoffTime ?? mode.cutoffTime,
+      mode.openTime,
+    );
+    if (!mode.windowEnabled) {
+      return { ...window, open: true };
+    }
+    return window;
   }
 
   /** Stored open/cutoff times must leave a real dispatch window. */
@@ -198,7 +214,7 @@ export class DispatchPolicyService {
     return { start, end: new Date(start.getTime() + DAY_MS - 1) };
   }
 
-  /** YYYY-MM-DD key in HCM (used by waiting-list bus grouping). */
+  /** YYYY-MM-DD key in HCM (used by regional bus grouping). */
   dayKey(date: Date | string): string {
     const { year, month, day } = this.hcmParts(new Date(date));
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;

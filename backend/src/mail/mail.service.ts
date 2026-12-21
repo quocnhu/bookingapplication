@@ -193,10 +193,7 @@ export class MailService {
    * claimed atomically so concurrent triggers (capture + webhook) cannot send
    * two mails; a failed send releases the claim so a later trigger can retry.
    */
-  async sendBookingConfirmation(
-    bookingId: string,
-    mode: 'confirmed' | 'lateAccepted' = 'confirmed',
-  ): Promise<MailSendResult> {
+  async sendBookingConfirmation(bookingId: string): Promise<MailSendResult> {
     try {
       if (!this.isEnabled()) return { sent: false, reason: 'DISABLED' };
       if (!this.isConfigured()) {
@@ -214,13 +211,13 @@ export class MailService {
         },
       });
       if (!booking) return { sent: false, reason: 'BOOKING_NOT_FOUND' };
+      // Regional bookings are confirmed only once they are placed on a bus.
       if (
-        mode === 'confirmed' &&
-        booking.lateBooking &&
+        booking.regionalBooking &&
         (!booking.assignment ||
-          booking.assignment.status === AssignmentStatus.WAITING_LIST)
+          booking.assignment.status === AssignmentStatus.REGIONAL)
       ) {
-        return { sent: false, reason: 'WAITING_LIST' };
+        return { sent: false, reason: 'REGIONAL_PENDING' };
       }
       if (
         booking.channel !== BookingProvider.WEBSITE &&
@@ -273,7 +270,6 @@ export class MailService {
             notes: booking.notes,
             tourName: booking.tour?.name ?? booking.tourName,
             durationDays: booking.tour?.durationDays,
-            lateAccepted: mode === 'lateAccepted',
           },
           company,
         );
@@ -287,7 +283,7 @@ export class MailService {
         });
 
         this.logger.log(
-          `${mode === 'lateAccepted' ? 'Late-booking acceptance' : 'Booking confirmation'} sent for ${booking.bookingRef} to ${to} (${messageId})`,
+          `Booking confirmation sent for ${booking.bookingRef} to ${to} (${messageId})`,
         );
         return { sent: true };
       } catch (error) {

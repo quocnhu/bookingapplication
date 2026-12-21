@@ -14,7 +14,6 @@ import {
   Popconfirm,
   Segmented,
   Space,
-  Spin,
   Tag,
   Tooltip,
   Typography,
@@ -25,7 +24,9 @@ import {
   CarOutlined,
   CheckCircleOutlined,
   CheckOutlined,
+  ClockCircleOutlined,
   CloseOutlined,
+  DollarOutlined,
   EnvironmentOutlined,
   FileTextOutlined,
   DownOutlined,
@@ -44,16 +45,20 @@ import type { CSSProperties, ReactNode } from "react";
 import dayjs, { Dayjs } from "dayjs";
 import type { BoardCrew, BoardItem, BookingItem, TourMeta } from "./types";
 import MarqueeText from "@/components/MarqueeText";
-import { api } from "@/lib/api";
+import { useTourMoney } from "./use-tour-money";
 import { useApp } from "@/lib/app-context";
 import { isUnpaidPayPalBooking } from "@/lib/unpaid";
 import { hcmDateKey, hcmDayRangesOverlap, hcmDayValue } from "@/lib/hcm-date";
-import { STATUS_COLORS, LEAVE_COLOR } from "./types";
+import {
+  STATUS_COLORS,
+  LEAVE_COLOR,
+  assignmentStatusLabel,
+  timeSlotColor,
+} from "./types";
 import {
   driverSourceLabel,
   guideSourceLabel,
   isExternalProvider,
-  providerTagLabel,
 } from "./crew-source";
 
 const { Text } = Typography;
@@ -386,87 +391,60 @@ interface BookingMoneyEntry {
 const fmtInfoVnd = (n: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(n));
 
-// INFO cell: gold icon when the booking has a note and/or collect-refund
-// entries added by admin/privileged users. Clicking opens a box with the
-// note plus the collect/refund lines for that booking.
+// INFO cell: separate icons for booking notes and collect/refund entries.
+// Each icon only renders when its data exists; clicking opens its own popover.
+// Money entries are loaded once per bus by the parent (useTourMoney).
 function BookingInfoCell({
   booking: b,
-  assignmentId,
+  entries,
 }: {
   booking: BookingItem;
-  assignmentId: string;
+  entries: BookingMoneyEntry[];
 }) {
-  const [entries, setEntries] = useState<BookingMoneyEntry[] | null>(null);
-  const [loading, setLoading] = useState(false);
   const hasNote = !!b.notes?.trim();
+  const hasMoney = entries.length > 0;
 
-  const loadEntries = async () => {
-    if (entries !== null || loading) return;
-    setLoading(true);
-    try {
-      const { data } = await api.get(`/assignments/${assignmentId}/money`);
-      const rows: BookingMoneyEntry[] = (data?.rows ?? []).filter(
-        (r: BookingMoneyEntry & { bookingId?: string }) => r.bookingId === b.id,
-      );
-      setEntries(rows);
-    } catch {
-      setEntries([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // No note and no collect/refund -> render nothing at all (no empty icon).
+  if (!hasNote && !hasMoney) {
+    return null;
+  }
 
-  const hasMoney = (entries ?? []).length > 0;
-  const collected = (entries ?? [])
+  const collected = entries
     .filter((e) => e.category?.flowType === "COLLECT_MONEY")
     .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-  const refunded = (entries ?? [])
+  const refunded = entries
     .filter((e) => e.category?.flowType !== "COLLECT_MONEY")
     .reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
   return (
-    <Popover
-      trigger="click"
-      placement="leftTop"
-      title="Booking details"
-      onOpenChange={(v) => {
-        if (v) void loadEntries();
-      }}
-      content={
-        <div style={{ maxWidth: 280, minWidth: 220 }}>
-          <div style={{ marginBottom: 8 }}>
-            <Text strong style={{ fontSize: 12 }}>
-              Note:{" "}
-            </Text>
-            <Text style={{ fontSize: 12 }}>
-              {b.notes?.trim() || <Text type="secondary">—</Text>}
-            </Text>
-          </div>
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              marginBottom: 4,
-              borderTop: "1px solid #f0f0f0",
-              paddingTop: 8,
-            }}
+    <span className="board-info-icons">
+      {hasNote && (
+        <Popover
+          trigger="click"
+          placement="leftTop"
+          title="Booking note"
+          content={
+            <div style={{ maxWidth: 280, minWidth: 200 }}>
+              <Text style={{ fontSize: 12 }}>{b.notes?.trim()}</Text>
+            </div>
+          }
+        >
+          <span
+            className="board-note-icon"
+            aria-label="Booking note"
+            title="Booking note"
           >
-            Collect / Refund
-          </div>
-          {loading ? (
-            <Flex justify="center" style={{ padding: 8 }}>
-              <Spin size="small" />
-            </Flex>
-          ) : !entries ? (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Click to load…
-            </Text>
-          ) : entries.length === 0 ? (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              No collect/refund yet.
-            </Text>
-          ) : (
-            <>
+            <FileTextOutlined />
+          </span>
+        </Popover>
+      )}
+      {hasMoney && (
+        <Popover
+          trigger="click"
+          placement="leftTop"
+          title="Collect / Refund"
+          content={
+            <div style={{ maxWidth: 300, minWidth: 220 }}>
               {entries.map((e) => {
                 const isCollect = e.category?.flowType === "COLLECT_MONEY";
                 return (
@@ -529,29 +507,25 @@ function BookingInfoCell({
                   </Text>
                 </Text>
               </Flex>
-            </>
-          )}
-        </div>
-      }
-    >
-      <span
-        style={{
-          color: hasNote || hasMoney ? "#faad14" : "#d9d9d9",
-          fontSize: 12,
-          lineHeight: 1,
-          display: "inline-flex",
-          cursor: "pointer",
-        }}
-      >
-        <FileTextOutlined />
-      </span>
-    </Popover>
+            </div>
+          }
+        >
+          <span
+            className="board-money-icon"
+            aria-label="Collect or refund"
+            title="Collect / Refund"
+          >
+            <DollarOutlined />
+          </span>
+        </Popover>
+      )}
+    </span>
   );
 }
 
-// Shared across cards: a row dragged from a WAITING_LIST bus may be dropped
-// onto a bus even after the dispatch cutoff seal.
-let draggingFromWaitingList = false;
+// Shared across cards: a row dragged from the regional (REGIONAL) section
+// may be dropped onto a bus with free seats.
+let draggingFromRegional = false;
 
 export default function BoardCard({
   assignment: a,
@@ -563,8 +537,10 @@ export default function BoardCard({
   recallCutoff = "06:00",
   dispatchOpenTime = "12:00",
   dispatchCutoffTime = "21:00",
+  dispatchWindowEnabled = true,
   readOnly,
   sealed,
+  moneyRefreshKey,
   onConfirm,
   onDispatch,
   dispatching,
@@ -593,8 +569,10 @@ export default function BoardCard({
   recallCutoff?: string;
   dispatchOpenTime?: string;
   dispatchCutoffTime?: string;
+  dispatchWindowEnabled?: boolean;
   readOnly?: boolean;
   sealed?: boolean;
+  moneyRefreshKey?: number;
   onConfirm: (assignment: BoardItem) => void;
   onDispatch: (assignment: BoardItem) => void;
   dispatching: boolean;
@@ -629,6 +607,27 @@ export default function BoardCard({
   const { token } = antdTheme.useToken();
   const { user } = useApp();
   const isAdmin = user?.role === "ADMIN";
+  // Load the trip's money sheet once per bus so the INFO icon can be shown
+  // only for bookings that actually have a note or a collect/refund entry.
+  const { money } = useTourMoney(a.id, moneyRefreshKey);
+  const moneyByBooking = useMemo(() => {
+    const map = new Map<string, BookingMoneyEntry[]>();
+    for (const row of money?.rows ?? []) {
+      if (!row.bookingId) continue;
+      const arr = map.get(row.bookingId) ?? [];
+      arr.push({
+        id: row.id,
+        amount: row.amount,
+        note: row.note,
+        createdByName: row.createdByName,
+        category: row.category
+          ? { name: row.category.name, flowType: row.category.flowType }
+          : null,
+      });
+      map.set(row.bookingId, arr);
+    }
+    return map;
+  }, [money]);
   const [dragOver, setDragOver] = useState(false);
   // The insertion position is shown (above/below the hovered row) instead of
   // highlighting the whole row, which was misleading - it looked like that
@@ -683,7 +682,8 @@ export default function BoardCard({
   );
   const nowMs = Date.now();
   const canDispatchWindow =
-    nowMs >= windowOpensAt && nowMs <= windowClosesAt;
+    !dispatchWindowEnabled ||
+    (nowMs >= windowOpensAt && nowMs <= windowClosesAt);
   const [recallHours, recallMinutes] = recallCutoff.split(":").map(Number);
   const recallLocked =
     Date.now() >
@@ -716,24 +716,24 @@ export default function BoardCard({
   // be dragged/dropped, even if someone forgot to press Complete so the status
   // is still PENDING.
   const isPastTour = hcmDayValue(a.endDate) < hcmDayValue(new Date());
-  const isWaitingList = a.status === "WAITING_LIST";
+  const isRegional = a.status === "REGIONAL";
   const interactive =
     canConfirm &&
     !isOutsourced &&
     a.status !== "COMPLETED" &&
     a.status !== "CANCELED" &&
-    a.status !== "WAITING_LIST" &&
+    a.status !== "REGIONAL" &&
     !isPastTour;
-  // Waiting-list buses follow the same board layout but stay visually distinct
+  // Regional buses follow the same board layout but stay visually distinct
   // and cannot be dispatched; their bookings can be dragged to real buses.
   // They are not sortable inside their own bus, so use a separate drag flag.
   const canDragRow =
-    interactive || (isWaitingList && canConfirm && !isPastTour);
+    interactive || (isRegional && canConfirm && !isPastTour);
   const canAcceptDrop = () => {
     if (
       !canConfirm ||
       isOutsourced ||
-      isWaitingList ||
+      isRegional ||
       a.status === "COMPLETED" ||
       a.status === "CANCELED" ||
       isPastTour
@@ -744,23 +744,22 @@ export default function BoardCard({
     // inside this bus's free seats. The backend repeats this check (TARGET_FULL).
     const sameBus = draggingFromAssignmentId === a.id;
     if (!sameBus && totalPax + (draggingPax ?? 0) > capacity) return false;
-    return !sealed || draggingFromWaitingList;
+    return !sealed || draggingFromRegional;
   };
-  const waitingAccent = "#14b8a6";
-  const cardAccent = isWaitingList ? waitingAccent : accent;
-  const cardTint = isWaitingList ? "#0f4c48" : tint;
-  const cardTintStrong = isWaitingList ? "#0b3330" : tintStrong;
-  const cardBorder = isWaitingList ? "#2dd4bf" : border;
-  const waitingBusLabel = a.code
-    .split(" — ")[0]
-    .replace(/^Waiting List Bus /, "WL Bus ");
+  // Regional cards use their region's own accent colour (falls back to teal).
+  const regionAccent = a.regionColor || "#14b8a6";
+  const cardAccent = isRegional ? regionAccent : accent;
+  const cardTint = isRegional ? `${regionAccent}12` : tint;
+  const cardTintStrong = isRegional ? `${regionAccent}2e` : tintStrong;
+  const cardBorder = isRegional ? `${regionAccent}80` : border;
+  const regionalBusLabel = a.code.split(" — ")[0];
   const hasMovedBooking =
     a.bookings?.some((b) => b.movedFromBus || b.movedFromBusCode) ?? false;
-  const hasLatePlacement =
+  const hasRegionalPlacement =
     a.bookings?.some(
-      (b) => b.lateBooking && (b.movedFromBus || b.movedFromBusCode),
+      (b) => b.regionalBooking && (b.movedFromBus || b.movedFromBusCode),
     ) ?? false;
-  const movedAccent = hasLatePlacement ? "#faad14" : "#ff4d4f";
+  const movedAccent = hasRegionalPlacement ? "#faad14" : "#ff4d4f";
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -772,7 +771,7 @@ export default function BoardCard({
       if (!canAcceptDrop()) return;
       const bookingId = readDraggedBookingId(e);
       clearDraggedBooking();
-      draggingFromWaitingList = false;
+      draggingFromRegional = false;
       if (!bookingId) {
         message.error("Could not read the dragged assignment - try again");
         return;
@@ -780,7 +779,7 @@ export default function BoardCard({
       onMoveBooking(bookingId, a.id, null);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [interactive, isWaitingList, sealed, onMoveBooking, a.id],
+    [interactive, isRegional, sealed, onMoveBooking, a.id],
   );
 
   const handleRowDrop = useCallback(
@@ -802,13 +801,13 @@ export default function BoardCard({
       onMoveBooking(bookingId, a.id, beforeBookingId, pos ?? "before");
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [interactive, isWaitingList, sealed, onMoveBooking, a.id, dropTarget],
+    [interactive, isRegional, sealed, onMoveBooking, a.id, dropTarget],
   );
 
   /** Arrow button: move a booking up/down one slot within the same bus. */
   const nudge = useCallback(
     (bookingId: string, dir: "up" | "down") => {
-      if (!interactive || isWaitingList) return;
+      if (!interactive || isRegional) return;
       const ids = (a.bookings ?? []).map((b) => b.id);
       const at = ids.indexOf(bookingId);
       if (at === -1) return;
@@ -820,7 +819,7 @@ export default function BoardCard({
         onMoveBooking(bookingId, a.id, ids[at + 1], "after");
       }
     },
-    [interactive, isWaitingList, onMoveBooking, a.id, a.bookings],
+    [interactive, isRegional, onMoveBooking, a.id, a.bookings],
   );
 
   /** The top/bottom half of the row decides whether to insert before or after. */
@@ -1059,14 +1058,12 @@ export default function BoardCard({
   return (
     <Card
       size="small"
-      className={isWaitingList ? "board-card-late" : undefined}
       // A card that can't accept a drop used to fail silently - the browser
       // just showed the "not allowed" cursor. Say why instead.
       title={
-        readOnly || isWaitingList ? undefined : sealed ? (
+        readOnly || isRegional ? undefined : sealed ? (
           <Text type="secondary" style={{ fontSize: 11 }}>
-            <LockOutlined style={{ fontSize: 10 }} /> Board sealed at the
-            dispatch cutoff — only waiting-list bookings can be placed
+            <LockOutlined style={{ fontSize: 10 }} /> This board is read-only
           </Text>
         ) : !canConfirm ? (
           <Text type="secondary" style={{ fontSize: 11 }}>
@@ -1107,27 +1104,21 @@ export default function BoardCard({
       style={{
         marginBottom: 12,
         borderRadius: 12,
-        border: `1px solid ${
-          dragOver ? cardAccent : isWaitingList ? "#2dd4bf" : cardBorder
-        }`,
+        border: `1px solid ${dragOver ? cardAccent : cardBorder}`,
         borderLeft: `4px solid ${
-          isWaitingList
-            ? "#14b8a6"
+          isRegional
+            ? regionAccent
             : isToday
               ? "#ff4d4f"
               : hasMovedBooking
                 ? movedAccent
                 : cardAccent
         }`,
-        background: dragOver
-          ? `${cardAccent}26`
-          : isWaitingList
-            ? "linear-gradient(135deg, #0f4c48 0%, #0b3330 100%)"
-            : cardTint,
-        boxShadow: isWaitingList
-          ? "0 0 0 2px rgba(20, 184, 166, 0.42), 0 6px 18px rgba(8, 61, 56, 0.34)"
+        background: dragOver ? `${cardAccent}26` : cardTint,
+        boxShadow: isRegional
+          ? `0 0 0 2px ${regionAccent}33, 0 2px 6px ${regionAccent}22`
           : hasMovedBooking
-            ? hasLatePlacement
+            ? hasRegionalPlacement
               ? "0 0 0 2px rgba(250, 173, 20, 0.5), 0 2px 6px rgba(250, 173, 20, 0.25)"
               : "0 0 0 2px rgba(255, 77, 79, 0.5), 0 2px 6px rgba(255, 77, 79, 0.25)"
             : dragOver
@@ -1215,28 +1206,63 @@ export default function BoardCard({
           gap: 8,
           marginBottom: 10,
           padding: "8px 12px",
-          background: isWaitingList
-            ? "linear-gradient(90deg, #0f766e 0%, #115e59 100%)"
-            : `linear-gradient(90deg, ${accent}38 0%, ${accent}14 100%)`,
-          border: `1px solid ${isWaitingList ? "#2dd4bf" : border}`,
+          background: `linear-gradient(90deg, ${cardAccent}38 0%, ${cardAccent}14 100%)`,
+          border: `1px solid ${cardBorder}`,
           borderRadius: 8,
           flexWrap: "wrap",
         }}
       >
-        {isWaitingList && (
-          <Tooltip title="Late booking — place on a sealed in-time bus with free seats, or handle it from the Waiting list.">
+        {isRegional && (
+          <Tooltip title="Regional booking — handled from the region table. Place it on a matching in-time bus with free seats when ready.">
             <Tag color="gold" style={{ margin: 0, fontWeight: 700 }}>
-              LATE
+              REGION
             </Tag>
           </Tooltip>
         )}
         <Tag
           className="board-card-code"
-          color={isWaitingList ? "cyan" : color}
-          style={{ margin: 0, fontWeight: 600 }}
+          color={isRegional ? undefined : color}
+          title={a.code}
+          style={{
+            margin: 0,
+            fontWeight: 600,
+            maxWidth: "100%",
+            whiteSpace: "normal",
+            overflowWrap: "anywhere",
+            ...(isRegional
+              ? {
+                  color: regionAccent,
+                  background: `${regionAccent}12`,
+                  borderColor: `${regionAccent}55`,
+                }
+              : {}),
+          }}
         >
-          {isWaitingList ? waitingBusLabel : a.code}
+          {isRegional ? regionalBusLabel : a.code}
         </Tag>
+        {(() => {
+          const time = (a.departureTime ?? "").trim();
+          const label = time || "No time";
+          const highlight = time ? timeSlotColor(time) : "#8c8c8c";
+          return (
+            <Tag
+              className="board-card-time"
+              icon={<ClockCircleOutlined />}
+              title={`Departure time: ${label}`}
+              style={{
+                margin: 0,
+                fontWeight: 800,
+                color: "#fff",
+                background: highlight,
+                borderColor: highlight,
+                boxShadow: `0 0 0 2px ${highlight}33, 0 2px 7px ${highlight}66`,
+                letterSpacing: 0.3,
+              }}
+            >
+              {label}
+            </Tag>
+          );
+        })()}
         {a.vehicle?.plateNumber && (
           <Tag
             className="board-card-plate"
@@ -1248,13 +1274,14 @@ export default function BoardCard({
           </Tag>
         )}
         <span
-          className={`board-card-tour${isWaitingList ? " board-card-late-tour" : ""}`}
-          title={isWaitingList ? a.tourName : undefined}
+          className={`board-card-tour${isRegional ? " board-card-regional-tour" : ""}`}
+          title={a.tourName}
           style={{
-            flex: 1,
+            flex: "1 1 200px",
             minWidth: 0,
-            background: isWaitingList ? "rgba(0, 0, 0, 0.18)" : `${accent}14`,
-            borderLeft: `3px solid ${isWaitingList ? "#5eead4" : accent}`,
+            maxWidth: "100%",
+            background: `${cardAccent}14`,
+            borderLeft: `3px solid ${cardAccent}`,
             borderRadius: 6,
             padding: "2px 10px",
           }}
@@ -1264,21 +1291,17 @@ export default function BoardCard({
             style={{
               display: "block",
               fontSize: 14,
-              whiteSpace: isWaitingList ? "nowrap" : "normal",
-              overflow: isWaitingList ? "hidden" : "visible",
-              textOverflow: isWaitingList ? "ellipsis" : "clip",
+              lineHeight: 1.3,
+              whiteSpace: "normal",
+              overflow: "visible",
+              textOverflow: "clip",
+              overflowWrap: "anywhere",
+              wordBreak: "break-word",
             }}
           >
             {a.tourName}
           </Text>
         </span>
-        {isExternalProvider(a.provider) && !isOutsourced && (
-          <Tooltip title="Driver and vehicle are supplied by an outsourced transportation provider">
-            <Tag color="volcano" style={{ margin: 0, fontSize: 10 }}>
-              {providerTagLabel(a.provider)}
-            </Tag>
-          </Tooltip>
-        )}
         {isToday && (
           <Tag
             className="board-card-today"
@@ -1302,8 +1325,17 @@ export default function BoardCard({
         )}
         <Tag
           className="board-card-pax"
-          color={isWaitingList ? "cyan" : color === "blue" ? "geekblue" : "magenta"}
-          style={{ margin: 0 }}
+          color={isRegional ? undefined : color === "blue" ? "geekblue" : "magenta"}
+          style={{
+            margin: 0,
+            ...(isRegional
+              ? {
+                  color: regionAccent,
+                  background: `${regionAccent}12`,
+                  borderColor: `${regionAccent}55`,
+                }
+              : {}),
+          }}
         >
           {totalPax}/{capacity} pax
         </Tag>
@@ -1312,7 +1344,7 @@ export default function BoardCard({
           color={procColor ?? "default"}
           style={{ fontSize: 10, margin: 0 }}
         >
-          {procStatus}
+          {assignmentStatusLabel(procStatus)}
         </Tag>
       </div>
 
@@ -1687,13 +1719,13 @@ export default function BoardCard({
                 b.movedFromBus?.vehicle?.plateNumber ||
                 null;
               const isMoved = !!fromLabel;
-              const isLatePlacement = Boolean(b.lateBooking && fromLabel);
-              const displayFromLabel = isLatePlacement
-                ? (fromLabel ?? "")
-                    .split(" — ")[0]
-                    .replace(/^Waiting List Bus /, "WL Bus ")
+              const isRegionalPlacement = Boolean(
+                b.regionalBooking && fromLabel,
+              );
+              const displayFromLabel = isRegionalPlacement
+                ? (fromLabel ?? "").split(" — ")[0]
                 : fromLabel;
-              const rowMovedAccent = isLatePlacement ? "#faad14" : "#ff4d4f";
+              const rowMovedAccent = isRegionalPlacement ? "#faad14" : "#ff4d4f";
               const mapLink = mapsHref(
                 b.hotelName,
                 b.address,
@@ -1709,13 +1741,13 @@ export default function BoardCard({
                   draggingBookingId = b.id;
                   draggingFromAssignmentId = a.id;
                   draggingPax = b.totalPax ?? 0;
-                  draggingFromWaitingList = isWaitingList;
+                  draggingFromRegional = isRegional;
                   e.dataTransfer.setData("text/plain", b.id);
                   e.dataTransfer.effectAllowed = "move";
                 }}
                 onDragEnd={() => {
                   clearDraggedBooking();
-                  draggingFromWaitingList = false;
+                  draggingFromRegional = false;
                   dragDepth.current = 0;
                   setDragOver(false);
                   setDropTarget(null);
@@ -1747,7 +1779,7 @@ export default function BoardCard({
                   borderTop: "2px solid transparent",
                   borderRadius: 4,
                   background: isMoved
-                    ? isLatePlacement
+                    ? isRegionalPlacement
                       ? "rgba(250, 173, 20, 0.18)"
                       : "rgba(255, 77, 79, 0.14)"
                     : "transparent",
@@ -1776,7 +1808,7 @@ export default function BoardCard({
                 )}
                 <div
                   className={`board-bk-grid board-bk-row${
-                    interactive && !isWaitingList && activeBookings.length > 1
+                    interactive && !isRegional && activeBookings.length > 1
                       ? " board-bk-row-sortable"
                       : ""
                   }`}
@@ -1791,7 +1823,7 @@ export default function BoardCard({
                     // rendered, so the column count always matches the child
                     // count.
                     gridTemplateColumns:
-                      (interactive && !isWaitingList && activeBookings.length > 1
+                      (interactive && !isRegional && activeBookings.length > 1
                         ? "18px "
                         : "") +
                       "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 24px",
@@ -1820,7 +1852,7 @@ export default function BoardCard({
                       needed. Lives inside the grid (not as a flex sibling) so it
                       cannot shift the layout; disabled at both ends of the
                       list. */}
-                  {interactive && !isWaitingList && activeBookings.length > 1 && (
+                  {interactive && !isRegional && activeBookings.length > 1 && (
                     <div
                       className="board-bk-field board-bk-arrow"
                       style={{
@@ -1904,10 +1936,10 @@ export default function BoardCard({
                     >
                       {b.customerName ?? "no name"}
                     </Text>
-                    {b.lateBooking && (
+                    {b.regionalBooking && (
                       <Tag
                         color="orange"
-                        title="Late booking from the waiting list"
+                        title="Regional booking from the region table"
                         style={{
                           margin: 0,
                           fontSize: 9,
@@ -1916,7 +1948,7 @@ export default function BoardCard({
                           width: "fit-content",
                         }}
                       >
-                        LATE
+                        REGION
                       </Tag>
                     )}
                     {isUnpaidPayPalBooking(b) && (
@@ -1936,8 +1968,8 @@ export default function BoardCard({
                     )}
                     {isMoved && (
                       <Tag
-                        color={isLatePlacement ? "gold" : "red"}
-                        title={`${isLatePlacement ? "Placed from the waiting list" : "Moved from"} ${displayFromLabel}`}
+                        color={isRegionalPlacement ? "gold" : "red"}
+                        title={`${isRegionalPlacement ? "Placed from the region table" : "Moved from"} ${displayFromLabel}`}
                         style={{
                           margin: 0,
                           fontSize: 9,
@@ -1950,28 +1982,35 @@ export default function BoardCard({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {isLatePlacement ? "PLACED from" : "MOVED from"}{" "}
+                        {isRegionalPlacement ? "PLACED from" : "MOVED from"}{" "}
                         {displayFromLabel}
                       </Tag>
                     )}
                   </Flex>
 
-                  <Text
+                  <span
                     className="board-bk-field board-bk-ref"
                     data-label="REF"
-                    type="secondary"
                     style={{
                       fontSize: 10,
-                      display: "block",
                       width: "100%",
+                      maxWidth: "100%",
+                      minWidth: 0,
                       textAlign: "center",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
                     }}
                   >
-                    {b.bookingRef}
-                  </Text>
+                    <MarqueeText
+                      fill
+                      tip={b.bookingRef}
+                      style={{
+                        fontSize: 10,
+                        color: token.colorTextSecondary,
+                        verticalAlign: "bottom",
+                      }}
+                    >
+                      {b.bookingRef}
+                    </MarqueeText>
+                  </span>
 
                   <span
                     className="board-bk-field board-bk-pickup"
@@ -2082,7 +2121,6 @@ export default function BoardCard({
                     type="secondary"
                     style={{
                       fontSize: 10,
-                      display: "block",
                       width: "100%",
                       textAlign: "center",
                       whiteSpace: "nowrap",
@@ -2121,7 +2159,10 @@ export default function BoardCard({
                       width: "100%",
                     }}
                   >
-                    <BookingInfoCell booking={b} assignmentId={a.id} />
+                    <BookingInfoCell
+                      booking={b}
+                      entries={moneyByBooking.get(b.id) ?? []}
+                    />
                   </span>
                 </div>
               </List.Item>

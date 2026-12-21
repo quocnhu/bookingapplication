@@ -135,10 +135,15 @@ export class UpdateRecallCutoffDto {
   time: string;
 }
 
-/** Dispatch window opening time (HH:mm) on the day before departure. */
+/** Dispatch window opening time (HH:mm) and on/off switch. */
 export class UpdateDispatchWindowDto {
+  @IsOptional()
   @IsString()
-  time: string;
+  time?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
 }
 
 /** Global pickup-reminder schedule (default 06:00 Asia/Ho_Chi_Minh). */

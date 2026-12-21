@@ -16,6 +16,7 @@ import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ToursModule } from './tours/tours.module';
 import { TourCategoriesModule } from './tour-categories/tour-categories.module';
+import { RegionsModule } from './regions/regions.module';
 import { BookingModule } from './booking/booking.module';
 import { AssignmentsModule } from './assignments/assignments.module';
 import { CompanyProfileModule } from './company-profile/company-profile.module';
@@ -60,6 +61,7 @@ import { SystemClockModule } from './common/system-clock/system-clock.module';
     PermissionsModule,
     ToursModule,
     TourCategoriesModule,
+    RegionsModule,
     BookingModule,
     AssignmentsModule,
     CompanyProfileModule,

@@ -17,6 +17,7 @@ export interface SessionUser {
   providerId?: string | null;
   permissions: string[];
   roles?: any[];
+  regions?: { id: string; name: string; color?: string | null }[];
   guideProfile?: { type?: "OFFICIAL" | "FREELANCE" | null } | null;
   driverProfile?: { type?: "COMPANY" | "FREELANCE" | "PROVIDER" | null; licenseNumber?: string | null } | null;
   provider?: { id: string; name: string; isCompany?: boolean | null } | null;
@@ -161,7 +162,10 @@ export function AppProvider({
   useEffect(() => {
     if (!company || typeof document === "undefined") return;
     const nextBrand = company.shortName?.trim() || BRAND;
-    const logoHref = company.logoUrl?.trim() || "/icon.svg";
+    // Always keep the favicon on the square PNG endpoint (never the wide logo).
+    const iconHref = `/site-icon?size=192&v=${encodeURIComponent(
+      company.logoUrl?.trim() || "default",
+    )}`;
     const brandSeen = seenBrandsRef.current.includes(nextBrand);
     if (!brandSeen) seenBrandsRef.current.push(nextBrand);
 
@@ -186,7 +190,6 @@ export function AppProvider({
       }
       if (title !== document.title) document.title = title;
 
-      const type = logoHref.endsWith(".svg") ? "image/svg+xml" : "image/png";
       const links = Array.from(
         document.querySelectorAll<HTMLLinkElement>(
           'link[rel="icon"], link[rel="shortcut icon"]',
@@ -195,21 +198,27 @@ export function AppProvider({
       if (links.length === 0) {
         const link = document.createElement("link");
         link.rel = "icon";
-        link.href = logoHref;
-        link.type = type;
+        link.href = iconHref;
+        link.type = "image/png";
         document.head.appendChild(link);
       } else {
         for (const link of links) {
-          link.href = logoHref;
-          link.type = type;
+          link.href = iconHref;
+          link.type = "image/png";
         }
       }
-      const apple = document.querySelector<HTMLLinkElement>(
-        'link[rel="apple-touch-icon"]',
+      const appleLinks = Array.from(
+        document.querySelectorAll<HTMLLinkElement>(
+          'link[rel="apple-touch-icon"]',
+        ),
       );
-      if (apple) {
-        if (logoHref.endsWith(".svg")) apple.remove();
-        else apple.href = logoHref;
+      if (appleLinks.length === 0) {
+        const link = document.createElement("link");
+        link.rel = "apple-touch-icon";
+        link.href = iconHref;
+        document.head.appendChild(link);
+      } else {
+        for (const link of appleLinks) link.href = iconHref;
       }
     };
 

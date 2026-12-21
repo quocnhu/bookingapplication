@@ -878,9 +878,9 @@ export default function BookingsPage() {
           <Typography.Text strong style={{ fontSize: 12 }}>
             {v ?? "—"}
           </Typography.Text>
-          {r.lateBooking && (
+          {r.regionalBooking && (
             <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>
-              LATE
+              REGION
             </Tag>
           )}
         </Flex>

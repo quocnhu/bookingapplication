@@ -55,6 +55,8 @@ interface Tour {
   name: string;
   type: "PRIVATE_TOUR" | "GROUP_TOUR";
   requiresGuide?: boolean;
+  regionId?: string | null;
+  region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
   durationDays?: number | null;
   durationValue?: number | null;
@@ -592,6 +594,9 @@ export default function ToursPage() {
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [categories, setCategories] = useState<AdminTourCategory[]>([]);
+  const [regions, setRegions] = useState<
+    { id: string; name: string; color?: string | null }[]
+  >([]);
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -605,6 +610,15 @@ export default function ToursPage() {
       setCategories(r.data ?? []);
     } catch (e) {
       message.error(getErrorMessage(e, "Failed to load categories"));
+    }
+  };
+
+  const loadRegions = async () => {
+    try {
+      const r = await api.get("/regions");
+      setRegions(r.data ?? []);
+    } catch {
+      setRegions([]);
     }
   };
 
@@ -626,7 +640,10 @@ export default function ToursPage() {
   }, [page, pageSize]);
 
   useEffect(() => {
-    if (canCreate || canUpdate) loadCategories();
+    if (canCreate || canUpdate) {
+      loadCategories();
+      loadRegions();
+    }
   }, [canCreate, canUpdate]);
 
   const openImport = () => {
@@ -676,6 +693,7 @@ export default function ToursPage() {
     form.setFieldsValue({
       name: tour?.name ?? "",
       requiresGuide: tour?.requiresGuide ?? true,
+      regionId: tour?.regionId ?? null,
       thumbnailUrl: tour?.thumbnailUrl ?? null,
       durationDays: tour?.durationDays ?? 1,
       durationValue: tour?.durationValue ?? tour?.durationDays ?? 1,
@@ -753,6 +771,7 @@ export default function ToursPage() {
       name: values.name,
       type: tourType,
       requiresGuide: values.requiresGuide ?? true,
+      regionId: values.regionId ?? null,
       thumbnailUrl: values.thumbnailUrl,
       durationDays,
       durationValue,
@@ -1156,6 +1175,20 @@ export default function ToursPage() {
             <Switch
               checkedChildren="Guide + driver"
               unCheckedChildren="Driver only"
+            />
+          </Form.Item>
+          <Form.Item
+            name="regionId"
+            label="Region / branch table"
+            extra="Select a region to handle this tour in that region's table on the Dispatch Board (not the General board). A tour can belong to only one region; leave empty for the General board. Manage regions from the Dispatch Board → Regions."
+          >
+            <Select
+              allowClear
+              placeholder="General board (no region)"
+              options={regions.map((region) => ({
+                value: region.id,
+                label: region.name,
+              }))}
             />
           </Form.Item>
           <Form.Item

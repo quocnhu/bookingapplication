@@ -67,7 +67,7 @@ enum BookingStatus {
 }
 
 enum AssignmentStatus {
-  WAITING_LIST // Late booking held after the 23:00 dispatch seal
+  REGIONAL // Regional tour group handled in its region's table (not a normal bus)
   DRAFT_ASSIGNED // Admin drag-drop booking onto a bus but NOT dispatched yet
   PENDING // Driver + Guide + Vehicle all set — waiting to depart
   TRANSFERRED // Drag-drop changed vehicle/position — needs realtime update
@@ -250,6 +250,9 @@ model User {
   // RBAC (section 2.3): separate roles + permissions
   roles       UserRole[]
   permissions UserPermission[]
+
+  // Branch / region membership (which region tables this user can see)
+  regions UserRegion[]
 
   // Drive: storage quota in MB. ADMIN = unlimited.
   storageQuotaMb Int @default(3072)
@@ -488,12 +491,40 @@ model SystemSetting {
 }
 
 // ─── TOUR & LOGISTICS ────────────────────────────────────────────────
+// ─── BRANCHES / REGIONS ─────────────────────────────────────────────────
+model Region {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  description String?
+  color       String?
+  isActive    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  tours       Tour[]
+  users       UserRegion[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model UserRegion {
+  userId   String
+  regionId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  region   Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, regionId])
+}
+
 model Tour {
   id            String   @id @default(uuid())
   code          String   @unique // e.g. TOUR-0001
   name          String   @unique
   type          TourType
   requiresGuide Boolean  @default(true) // false = driver-only trip (e.g. airport transfer)
+  // A tour can belong to at most one region/branch. Regional tours are handled
+  // in that region's table on the Dispatch Board (WAITING_LIST) and never
+  // appear in the General board or another region's table.
+  regionId      String?
+  region        Region?  @relation(fields: [regionId], references: [id], onDelete: SetNull)
   thumbnailUrl  String? // e.g. cover image shown on cards
 
   // URL slug — the public address of the tour page
@@ -756,7 +787,8 @@ model Booking {
   // Booking created after the dispatch cutoff for an already-sealed date.
   // It waits on a WAITING_LIST bus until an operator places it on a real bus;
   // the confirmation mail is held until then.
-  lateBooking Boolean @default(false)
+  // True for regional-tour bookings (held in their region table until placed).
+  regionalBooking Boolean @default(false)
 
   isNoShow     Boolean @default(false)
   noShowReason String?

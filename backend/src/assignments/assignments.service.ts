@@ -69,6 +69,7 @@ import { TransportRequestsService } from '@/transport-requests/transport-request
 import {
   DEFAULT_DISPATCH_OPEN,
   DISPATCH_OPEN_KEY,
+  DISPATCH_WINDOW_ENABLED_KEY,
   DispatchPolicyService,
 } from '@/dispatch-policy/dispatch-policy.service';
 import {
@@ -222,25 +223,97 @@ export class AssignmentsService {
       }
     }
 
-    const items = await this.prisma.assignment.findMany({
-      where,
-      include: this.include,
-      // Stable order: startDate first, then immutable tie-breakers.
-      // startDate-only ordering is non-deterministic for same-day buses —
-      // Postgres returns equal-startDate rows in arbitrary (physical) order,
-      // so any update (edit, submit to accounting) reshuffled top/under.
-      orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      take: 500,
-    });
+    const [items, regionMap, allowedRegionIds] = await Promise.all([
+      this.prisma.assignment.findMany({
+        where,
+        include: this.include,
+        // Stable order: startDate first, then immutable tie-breakers.
+        // startDate-only ordering is non-deterministic for same-day buses —
+        // Postgres returns equal-startDate rows in arbitrary (physical) order,
+        // so any update (edit, submit to accounting) reshuffled top/under.
+        orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        take: 500,
+      }),
+      this.getTourRegionMap(),
+      this.getAllowedRegionIds(actor),
+    ]);
 
-    return items.map((a) => {
+    // Non-admin users always see the General board + only the regions they are
+    // linked to (or all regions when granted `special_tour.read`).
+    const visible =
+      allowedRegionIds === null
+        ? items
+        : items.filter((a) => {
+            const region = this.regionOfAssignment(a, regionMap);
+            return !region || allowedRegionIds.has(region.id);
+          });
+
+    return visible.map((a) => {
       const card = this.decorateBoardCard(a);
+      const region = this.regionOfAssignment(a, regionMap);
+      card.regionId = region?.id ?? null;
+      card.regionName = region?.name ?? null;
+      card.regionColor = region?.color ?? null;
       delete card.pickupInfo;
       delete card.pickups;
       delete card.latitude;
       delete card.longitude;
       return card;
     });
+  }
+
+  /** Tours assigned to a region (one region per tour), keyed by tour name. */
+  private async getTourRegionMap(): Promise<
+    Map<string, { id: string; name: string; color: string | null }>
+  > {
+    const tours = await this.prisma.tour.findMany({
+      where: { regionId: { not: null } },
+      select: {
+        name: true,
+        region: { select: { id: true, name: true, color: true } },
+      },
+    });
+    const map = new Map<
+      string,
+      { id: string; name: string; color: string | null }
+    >();
+    for (const tour of tours) {
+      if (tour.region) map.set(tour.name, tour.region);
+    }
+    return map;
+  }
+
+  /**
+   * Region ids an OFFICE user may see on the Dispatch Board.
+   * `null` means all regions (admins, crew/provider roles scoped to their own
+   * trips, or users granted the `special_tour.read` override).
+   */
+  private async getAllowedRegionIds(
+    actor?: AuthenticatedUser,
+  ): Promise<Set<string> | null> {
+    if (!actor) return null;
+    if (actor.role !== RoleType.OFFICE) return null;
+    if ((actor.permissions ?? []).includes('special_tour.read')) return null;
+    const rows = await this.prisma.userRegion.findMany({
+      where: { userId: actor.id },
+      select: { regionId: true },
+    });
+    return new Set(rows.map((row) => row.regionId));
+  }
+
+  private regionOfAssignment(
+    a: any,
+    regionMap: Map<string, { id: string; name: string; color: string | null }>,
+  ): { id: string; name: string; color: string | null } | null {
+    if (a.tourName && regionMap.has(a.tourName)) {
+      return regionMap.get(a.tourName)!;
+    }
+    for (const booking of a.bookings ?? []) {
+      if (booking.tourName && regionMap.has(booking.tourName)) {
+        return regionMap.get(booking.tourName)!;
+      }
+    }
+    return null;
   }
 
   /** List of guides + drivers (User table) so the admin can swap crew on the Dispatch Board.
@@ -997,45 +1070,67 @@ export class AssignmentsService {
     return after;
   }
 
-  /** Dispatch window opening time (HH:mm) persisted in SystemSetting. */
-  async getDispatchOpenTime(): Promise<{ time: string }> {
-    const row = await this.prisma.systemSetting.upsert({
-      where: { key: DISPATCH_OPEN_KEY },
-      update: {},
-      create: { key: DISPATCH_OPEN_KEY, value: DEFAULT_DISPATCH_OPEN },
-    });
+  /** Dispatch window opening time (HH:mm) + on/off switch persisted in SystemSetting. */
+  async getDispatchOpenTime(): Promise<{ time: string; enabled: boolean }> {
+    const [row, enabledRow] = await Promise.all([
+      this.prisma.systemSetting.upsert({
+        where: { key: DISPATCH_OPEN_KEY },
+        update: {},
+        create: { key: DISPATCH_OPEN_KEY, value: DEFAULT_DISPATCH_OPEN },
+      }),
+      this.prisma.systemSetting.findUnique({
+        where: { key: DISPATCH_WINDOW_ENABLED_KEY },
+      }),
+    ]);
     return {
       time: HHMM_PATTERN.test(row.value) ? row.value : DEFAULT_DISPATCH_OPEN,
+      enabled: (enabledRow?.value ?? 'true').toLowerCase() !== 'false',
     };
   }
 
   async updateDispatchOpenTime(
     dto: UpdateDispatchWindowDto,
     actorId?: string | null,
-  ): Promise<{ time: string }> {
-    const time = (dto.time ?? '').trim();
-    if (!HHMM_PATTERN.test(time)) {
-      throw new BadRequestException(
-        `Invalid dispatch opening time "${dto.time}". Use HH:mm (e.g. "12:00").`,
-      );
-    }
-    const { cutoffTime } = await this.dispatchPolicy.getMode();
-    if (!this.dispatchPolicy.windowOrderIsValid(time, cutoffTime)) {
-      throw new BadRequestException(
-        `Dispatch must open before the ${cutoffTime} cutoff.`,
-      );
-    }
+  ): Promise<{ time: string; enabled: boolean }> {
     const before = await this.getDispatchOpenTime();
-    await this.prisma.systemSetting.upsert({
-      where: { key: DISPATCH_OPEN_KEY },
-      update: { value: time },
-      create: { key: DISPATCH_OPEN_KEY, value: time },
-    });
-    const after = { time };
+    let nextTime = before.time;
+    if (dto.time !== undefined) {
+      const time = (dto.time ?? '').trim();
+      if (!HHMM_PATTERN.test(time)) {
+        throw new BadRequestException(
+          `Invalid dispatch opening time "${dto.time}". Use HH:mm (e.g. "12:00").`,
+        );
+      }
+      const { cutoffTime } = await this.dispatchPolicy.getMode();
+      if (!this.dispatchPolicy.windowOrderIsValid(time, cutoffTime)) {
+        throw new BadRequestException(
+          `Dispatch must open before the ${cutoffTime} cutoff.`,
+        );
+      }
+      nextTime = time;
+      await this.prisma.systemSetting.upsert({
+        where: { key: DISPATCH_OPEN_KEY },
+        update: { value: time },
+        create: { key: DISPATCH_OPEN_KEY, value: time },
+      });
+    }
+    let nextEnabled = before.enabled;
+    if (dto.enabled !== undefined) {
+      nextEnabled = dto.enabled;
+      await this.prisma.systemSetting.upsert({
+        where: { key: DISPATCH_WINDOW_ENABLED_KEY },
+        update: { value: nextEnabled ? 'true' : 'false' },
+        create: {
+          key: DISPATCH_WINDOW_ENABLED_KEY,
+          value: nextEnabled ? 'true' : 'false',
+        },
+      });
+    }
+    const after = { time: nextTime, enabled: nextEnabled };
     await this.auditService.log({
       entityType: 'SystemSetting',
-      entityId: DISPATCH_OPEN_KEY,
-      action: 'UPDATE_DISPATCH_OPEN_TIME',
+      entityId: DISPATCH_WINDOW_ENABLED_KEY,
+      action: 'UPDATE_DISPATCH_WINDOW',
       beforeData: before,
       afterData: after,
       changedBy: actorId ?? null,
@@ -1055,7 +1150,7 @@ export class AssignmentsService {
     const writes: any[] = [
       this.prisma.assignment.updateMany({
         where: {
-          status: { notIn: [AssignmentStatus.CANCELED, AssignmentStatus.WAITING_LIST] },
+          status: { notIn: [AssignmentStatus.CANCELED, AssignmentStatus.REGIONAL] },
           startDate: { gte: startOfToday },
         },
         data: { origin },
@@ -1177,8 +1272,8 @@ export class AssignmentsService {
           : hour < 17
             ? 'AFTERNOON'
             : 'EVENING';
-    const lateBookings = (a.bookings ?? []).filter(
-      (b: any) => b.lateBooking,
+    const regionalBookings = (a.bookings ?? []).filter(
+      (b: any) => b.regionalBooking,
     ).length;
 
     return {
@@ -1189,7 +1284,7 @@ export class AssignmentsService {
       durationDays,
       departureTime,
       departureBucket,
-      lateBookings,
+      regionalBookings,
       pickups,
       tourReport: a.tourReport
         ? { ...a.tourReport, locked: tourReportLocked }
@@ -1213,6 +1308,18 @@ export class AssignmentsService {
         where.providerId = actor.providerId;
       } else {
         where.OR = [{ driverId: actor.id }, { guideId: actor.id }];
+      }
+    }
+    const [regionMap, allowedRegionIds] = await Promise.all([
+      this.getTourRegionMap(),
+      this.getAllowedRegionIds(actor),
+    ]);
+    if (allowedRegionIds !== null) {
+      const blockedNames = [...regionMap.entries()]
+        .filter(([, region]) => !allowedRegionIds.has(region.id))
+        .map(([name]) => name);
+      if (blockedNames.length > 0) {
+        where.tourName = { notIn: blockedNames };
       }
     }
 
@@ -1239,6 +1346,18 @@ export class AssignmentsService {
       include: this.include,
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
+    if (actor) {
+      const [regionMap, allowedRegionIds] = await Promise.all([
+        this.getTourRegionMap(),
+        this.getAllowedRegionIds(actor),
+      ]);
+      const region = this.regionOfAssignment(assignment, regionMap);
+      if (region && allowedRegionIds !== null && !allowedRegionIds.has(region.id)) {
+        throw new ForbiddenException(
+          `You do not have access to ${region.name} bookings`,
+        );
+      }
+    }
     if (
       actor &&
       actor.role !== RoleType.ADMIN &&
@@ -1595,27 +1714,21 @@ export class AssignmentsService {
     }
   }
 
-  /** The Dispatch Board for a sealed date only accepts Waiting List moves.
-   *  A dispatched bus is sealed immediately, even before the date cutoff. */
+  /** Guard for board edits. Departure dates are never sealed anymore, and a
+   *  dispatched bus stays open for new passengers while it has free seats, so
+   *  only trips already being verified/completed are locked. */
   private async assertNotSealed(
-    startDate: Date | string,
+    _startDate: Date | string,
     action: string,
     status?: AssignmentStatus,
   ) {
     const lockedStatuses: AssignmentStatus[] = [
-      AssignmentStatus.DISPATCHED,
       AssignmentStatus.VERIFYING,
       AssignmentStatus.COMPLETED,
     ];
     if (status && lockedStatuses.includes(status)) {
       throw new ConflictException(
-        `This bus is dispatched and sealed. You cannot ${action} — recall it to PENDING first if you need to change it.`,
-      );
-    }
-    const info = await this.dispatchPolicy.getSealInfo(startDate);
-    if (info.sealed) {
-      throw new ConflictException(
-        `This day was sealed at ${info.cutoffTime}. You cannot ${action} after the seal — use the Waiting List and place late bookings on an open bus instead.`,
+        `This bus is already closed (${status.toLowerCase()}). You cannot ${action}.`,
       );
     }
   }
@@ -1878,14 +1991,14 @@ export class AssignmentsService {
     const before = await this.findOne(id);
     if (dto.status === before.status) return before;
 
-    if (before.status === AssignmentStatus.WAITING_LIST) {
+    if (before.status === AssignmentStatus.REGIONAL) {
       throw new BadRequestException(
         'Waiting-list buses are placed onto a real bus by moving their bookings on the Dispatch Board. They cannot change status directly.',
       );
     }
-    if (dto.status === AssignmentStatus.WAITING_LIST) {
+    if (dto.status === AssignmentStatus.REGIONAL) {
       throw new BadRequestException(
-        'WAITING_LIST is reserved for late bookings created after the dispatch seal.',
+        'REGIONAL is reserved for regional-tour bookings handled in their region table.',
       );
     }
 
@@ -2440,7 +2553,7 @@ export class AssignmentsService {
   ) {
     const assignment = await this.findOne(id);
     this.assertDetailsUnlocked(assignment, actor);
-    if (assignment.status !== AssignmentStatus.WAITING_LIST) {
+    if (assignment.status !== AssignmentStatus.REGIONAL) {
       await this.assertNotSealed(
         assignment.startDate,
         'add bookings to a bus',
@@ -2547,7 +2660,7 @@ export class AssignmentsService {
       assignmentId: id,
       action: 'assign_bookings',
     });
-    await this.confirmLateBookings(dto.bookingIds);
+    await this.confirmRegionalBookings(dto.bookingIds);
     return this.findOne(id);
   }
 
@@ -2558,7 +2671,7 @@ export class AssignmentsService {
   ) {
     const assignment = await this.findOne(id);
     this.assertDetailsUnlocked(assignment, actor);
-    if (assignment.status !== AssignmentStatus.WAITING_LIST) {
+    if (assignment.status !== AssignmentStatus.REGIONAL) {
       await this.assertNotSealed(
         assignment.startDate,
         'remove bookings from a bus',
@@ -2623,11 +2736,9 @@ export class AssignmentsService {
     ]);
     this.assertDetailsUnlocked(fromAssignment, actor);
     this.assertDetailsUnlocked(toAssignment, actor);
-    // After the seal, the ONLY allowed passenger change is placing a late
-    // booking from the waiting list onto a real bus. That can happen as soon as
-    // the day is sealed at 21:00 the night before — an in-time bus that still
-    // has a free seat stays open for this one case.
-    if (fromAssignment.status !== AssignmentStatus.WAITING_LIST) {
+    // Waiting-list (Mui Ne) sources are always movable. Regular buses are open
+    // too (dates are no longer sealed); only VERIFYING/COMPLETED are locked.
+    if (fromAssignment.status !== AssignmentStatus.REGIONAL) {
       await this.assertNotSealed(
         fromAssignment.startDate,
         'move bookings',
@@ -2676,7 +2787,7 @@ export class AssignmentsService {
         movedFromBusCode: fromAssignment?.code ?? null,
       },
     });
-    await this.confirmLateBookings([bookingId]);
+    await this.confirmRegionalBookings([bookingId]);
     await this.notifyMoveBooking(fromAssignment, toAssignment, bookingId);
     this.gateway.notifyAll('board:refresh', {
       assignmentId: fromAssignmentId,
@@ -2690,16 +2801,16 @@ export class AssignmentsService {
   }
 
   /**
-   * A late booking's confirmation mail is held while it sits on the Waiting
-   * List. Once an operator places it on a real bus, send the template mail.
+   * A regional booking's confirmation mail is held while it sits in its
+   * region table (REGIONAL). Once placed on a real bus, send the template mail.
    */
-  private async confirmLateBookings(bookingIds: string[]) {
+  private async confirmRegionalBookings(bookingIds: string[]) {
     if (bookingIds.length === 0) return;
     try {
       const bookings = await this.prisma.booking.findMany({
         where: {
           id: { in: bookingIds },
-          lateBooking: true,
+          regionalBooking: true,
           confirmationEmailSentAt: null,
           OR: [
             { payment: PaymentStatus.PAID },
@@ -2713,13 +2824,13 @@ export class AssignmentsService {
       }
     } catch (error) {
       this.logger.warn(
-        `Could not release late-booking confirmation: ${(error as Error).message}`,
+        `Could not release regional-booking confirmation: ${(error as Error).message}`,
       );
     }
   }
 
   /** Notifies both ends of a passenger move with the full A → B context.
-   *  A waiting-list source has no crew, so Admin/Office receive the source-side
+   *  A regional source has no crew, so Admin/Office receive the source-side
    *  notice instead. */
   private async notifyMoveBooking(from: any, to: any, bookingId: string) {
     const booking = await this.prisma.booking.findUnique({
@@ -2781,11 +2892,11 @@ export class AssignmentsService {
       }
     }
 
-    if (from?.status === AssignmentStatus.WAITING_LIST) {
+    if (from?.status === AssignmentStatus.REGIONAL) {
       await this.notifyAdminOffice(
-        `🔄 Late booking placed — ${fromCode} → ${toCode}`,
+        `🔄 Regional booking placed — ${fromCode} → ${toCode}`,
         `Booking ${guest} was placed from ${fromCode} into ${toCode}. Check the passenger list before departure.`,
-        { ...commonData, kind: 'LATE_BOOKING_PLACED', url: '/bookings?tab=assignments' },
+        { ...commonData, kind: 'REGIONAL_BOOKING_PLACED', url: '/bookings?tab=assignments' },
       );
     }
 
@@ -2923,7 +3034,7 @@ export class AssignmentsService {
   async syncDatesFromBookings(assignmentId: string, actor?: AuthenticatedUser) {
     const assignment = await this.findOne(assignmentId);
     this.assertDetailsUnlocked(assignment, actor);
-    if (assignment.status !== AssignmentStatus.WAITING_LIST) {
+    if (assignment.status !== AssignmentStatus.REGIONAL) {
       await this.assertNotSealed(
         assignment.startDate,
         'change the trip dates',
@@ -3685,7 +3796,7 @@ export class AssignmentsService {
 
     const where: any = {
       status: {
-        notIn: [AssignmentStatus.CANCELED, AssignmentStatus.WAITING_LIST],
+        notIn: [AssignmentStatus.CANCELED, AssignmentStatus.REGIONAL],
       },
       endDate: { gte: cutoff },
     };
@@ -3889,7 +4000,7 @@ export class AssignmentsService {
       },
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
-    if (assignment.status !== AssignmentStatus.WAITING_LIST) {
+    if (assignment.status !== AssignmentStatus.REGIONAL) {
       await this.assertNotSealed(
         assignment.startDate,
         'delete a bus',

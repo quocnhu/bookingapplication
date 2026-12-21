@@ -28,6 +28,8 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  FilterOutlined,
+  GlobalOutlined,
   LoadingOutlined,
   MailOutlined,
   SendOutlined,
@@ -46,7 +48,7 @@ dayjs.extend(isSameOrAfter);
 import { api, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import type { BoardCrew, BoardItem } from "./types";
-import { TYPE_META, sortByDate } from "./types";
+import { TYPE_META, sortByDate, timeSlotColor } from "./types";
 import AssignmentListDrawer from "./AssignmentListDrawer";
 import BoardColumn from "./BoardColumn";
 import BookingAdditionsModal from "./BookingAdditionsModal";
@@ -54,7 +56,7 @@ import ConfirmFinishedModal from "./ConfirmFinishedModal";
 import CrewAvailabilityDrawer from "./CrewAvailabilityDrawer";
 import VerifyReportModal from "./VerifyReportModal";
 import TourTemplateModal from "./TourTemplateModal";
-import WaitingListDrawer from "./WaitingListDrawer";
+import RegionManagerModal from "./RegionManagerModal";
 import {
   PartnerHandoffModal,
   PartnerReturnModal,
@@ -62,6 +64,26 @@ import {
 import { useSocket } from "@/lib/use-socket";
 
 const { Text } = Typography;
+const GENERAL_REGION_KEY = "__general__";
+const TOUR_FILTER_PALETTE = [
+  "#1677ff",
+  "#fa8c16",
+  "#52c41a",
+  "#722ed1",
+  "#eb2f96",
+  "#13c2c2",
+  "#faad14",
+  "#2f54eb",
+  "#a0d911",
+  "#f5222d",
+];
+function tourFilterColor(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return TOUR_FILTER_PALETTE[hash % TOUR_FILTER_PALETTE.length];
+}
 
 type AutoDispatchSettings = {
   enabled: boolean;
@@ -136,6 +158,8 @@ export default function DispatchBoard({
   const { on } = useSocket();
   const { user } = useApp();
   const isAdmin = user?.role === "ADMIN";
+  const canManageRegions =
+    isAdmin || (user?.permissions ?? []).includes("region.manage");
 
   const [boardData, setBoardData] = useState<BoardItem[]>([]);
   const [boardLoading, setBoardLoading] = useState(true);
@@ -150,13 +174,6 @@ export default function DispatchBoard({
     windowOpen: boolean;
     windowOpensAt: string;
   } | null>(null);
-  const [waitingOpen, setWaitingOpen] = useState(false);
-  const [assigningWaitingKey, setAssigningWaitingKey] = useState<string | null>(
-    null,
-  );
-  const [sendingAcceptedKey, setSendingAcceptedKey] = useState<string | null>(
-    null,
-  );
   const [templateTarget, setTemplateTarget] = useState<BoardItem | null>(null);
   const [crew, setCrew] = useState<BoardCrew>({ guides: [], drivers: [] });
   const [confirmingId] = useState<string | null>(null);
@@ -165,7 +182,17 @@ export default function DispatchBoard({
   const [finishing, setFinishing] = useState<BoardItem | null>(null);
   const [verifyTarget, setVerifyTarget] = useState<BoardItem | null>(null);
   const [filterDate, setFilterDate] = useState<Dayjs>(() => dayjs().add(7, "hour").startOf("day"));
+  const [tourFilter, setTourFilter] = useState<string | null>(null);
+  const [timeFilter, setTimeFilter] = useState<string | null>(null);
+  const [regionFilter, setRegionFilter] = useState<string | null>(null);
+  const [regionsOpen, setRegionsOpen] = useState(false);
+  useEffect(() => {
+    setTourFilter(null);
+    setTimeFilter(null);
+    setRegionFilter(null);
+  }, [filterDate]);
   const [additionsTarget, setAdditionsTarget] = useState<BoardItem | null>(null);
+  const [moneyVersion, setMoneyVersion] = useState(0);
   const [partnerTarget, setPartnerTarget] = useState<BoardItem | null>(null);
   const [partnerReturnTarget, setPartnerReturnTarget] =
     useState<BoardItem | null>(null);
@@ -177,6 +204,9 @@ export default function DispatchBoard({
   const [autoDispatchSaving, setAutoDispatchSaving] = useState(false);
   const [dispatchOpen, setDispatchOpen] = useState("12:00");
   const [dispatchOpenSaving, setDispatchOpenSaving] = useState(false);
+  const [dispatchWindowEnabled, setDispatchWindowEnabled] = useState(true);
+  const [dispatchWindowEnabledSaving, setDispatchWindowEnabledSaving] =
+    useState(false);
   const [recallCutoff, setRecallCutoff] = useState("06:00");
   const [recallCutoffSaving, setRecallCutoffSaving] = useState(false);
   const [pickupReminder, setPickupReminder] =
@@ -246,8 +276,14 @@ export default function DispatchBoard({
         .catch(() => setAutoDispatch(null));
       api
         .get("/assignments/board/dispatch-window")
-        .then((r) => setDispatchOpen(r.data?.time ?? "12:00"))
-        .catch(() => setDispatchOpen("12:00"));
+        .then((r) => {
+          setDispatchOpen(r.data?.time ?? "12:00");
+          setDispatchWindowEnabled(r.data?.enabled ?? true);
+        })
+        .catch(() => {
+          setDispatchOpen("12:00");
+          setDispatchWindowEnabled(true);
+        });
       api
         .get("/assignments/board/recall-cutoff")
         .then((r) => setRecallCutoff(r.data?.time ?? "06:00"))
@@ -301,12 +337,37 @@ export default function DispatchBoard({
         time: value,
       });
       setDispatchOpen(r.data?.time ?? value);
+      if (typeof r.data?.enabled === "boolean") {
+        setDispatchWindowEnabled(r.data.enabled);
+      }
       message.success("Dispatch window opening time updated");
       void refreshSeal();
     } catch (e) {
       message.error(getErrorMessage(e, "Failed to update dispatch opening time"));
     } finally {
       setDispatchOpenSaving(false);
+    }
+  };
+
+  const saveDispatchWindowEnabled = async (enabled: boolean) => {
+    if (!canUpdateAssignment) return;
+    setDispatchWindowEnabledSaving(true);
+    try {
+      const r = await api.put("/assignments/board/dispatch-window", {
+        enabled,
+      });
+      setDispatchWindowEnabled(r.data?.enabled ?? enabled);
+      if (r.data?.time) setDispatchOpen(r.data.time);
+      message.success(
+        enabled
+          ? "Dispatch window ON — time window enforced"
+          : "Dispatch window OFF — dispatch and crew changes allowed anytime",
+      );
+      void refreshSeal();
+    } catch (e) {
+      message.error(getErrorMessage(e, "Failed to update dispatch window"));
+    } finally {
+      setDispatchWindowEnabledSaving(false);
     }
   };
 
@@ -664,61 +725,6 @@ export default function DispatchBoard({
     }
   };
 
-  const assignWaitingBooking = async (
-    bookingId: string,
-    toAssignmentId: string,
-  ) => {
-    const source = waitingItems.find((bus) =>
-      (bus.bookings ?? []).some((booking) => booking.id === bookingId),
-    );
-    if (!source) return;
-    const key = `${source.id}:${bookingId}`;
-    setAssigningWaitingKey(key);
-    try {
-      await api.put(`/assignments/${source.id}/bookings/${bookingId}/move`, {
-        toAssignmentId,
-      });
-      message.success("Late booking placed on the bus.");
-      await loadBoard(true);
-    } catch (error) {
-      message.error(
-        getErrorMessage(error, "Could not place the waiting-list booking"),
-      );
-    } finally {
-      setAssigningWaitingKey(null);
-    }
-  };
-
-  const sendLateAcceptedMail = async (bookingId: string) => {
-    const source = waitingItems.find((bus) =>
-      (bus.bookings ?? []).some((booking) => booking.id === bookingId),
-    );
-    if (!source) return;
-    const key = `${source.id}:${bookingId}`;
-    setSendingAcceptedKey(key);
-    try {
-      const { data } = await api.post(
-        `/bookings/${bookingId}/late-accepted-mail`,
-      );
-      if (data?.sent) {
-        message.success("Late booking acceptance email sent.");
-      } else if (data?.reason === "ALREADY_SENT") {
-        message.info("Acceptance email was already sent for this booking.");
-      } else {
-        message.warning(
-          `Email not sent: ${String(data?.reason ?? "unknown").replace(/_/g, " ")}`,
-        );
-      }
-      await loadBoard(true);
-    } catch (error) {
-      message.error(
-        getErrorMessage(error, "Could not send the acceptance email"),
-      );
-    } finally {
-      setSendingAcceptedKey(null);
-    }
-  };
-
   const setAllOrigin = async (origin: "MANUAL" | "AUTO_ASSIGN") => {
     try {
       const { data } = await api.put(`/assignments/board/origin`, { origin });
@@ -806,14 +812,10 @@ export default function DispatchBoard({
         const updated = await api
           .get(`/assignments/${toAssignmentId}`)
           .then((r) => r.data);
-        // The move already appended the booking on the server. Reordering is a
-        // separate call and the backend rejects it on a sealed date or a
-        // dispatched bus — which is exactly where a waiting-list booking is
-        // allowed to land. Keep the placement, skip only the cosmetic order.
-        const orderLocked =
-          Boolean(sealInfo?.sealed) || target.status === "DISPATCHED";
+        // The move already appended the booking on the server. Apply the
+        // requested drop position as well (buses stay open, no sealing).
         const order = insertAt(updated.bookings?.map((b: any) => b.id) ?? []);
-        if (order.length > 1 && !orderLocked) {
+        if (order.length > 1) {
           await api.post(`/assignments/${toAssignmentId}/bookings/reorder`, {
             bookingIds: order,
           });
@@ -848,25 +850,120 @@ export default function DispatchBoard({
     [boardData, filterDate],
   );
 
+  // Tour filter buttons: every tour that has buses for the selected date.
+  const tourOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of filtered) {
+      const name = (a.tourName ?? "").trim() || "Untitled tour";
+      map.set(name, (map.get(name) ?? 0) + 1);
+    }
+    return [...map.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [filtered]);
+
+  useEffect(() => {
+    if (tourFilter && !tourOptions.some((tour) => tour.name === tourFilter)) {
+      setTourFilter(null);
+    }
+  }, [tourFilter, tourOptions]);
+
+  const tourFiltered = useMemo(
+    () =>
+      tourFilter
+        ? filtered.filter(
+            (a) =>
+              ((a.tourName ?? "").trim() || "Untitled tour") === tourFilter,
+          )
+        : filtered,
+    [filtered, tourFilter],
+  );
+
+  // Time filter buttons: departure slots present for the selected date/tour.
+  const timeOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of tourFiltered) {
+      const time = (a.departureTime ?? "").trim();
+      if (!time) continue;
+      map.set(time, (map.get(time) ?? 0) + 1);
+    }
+    return [...map.entries()]
+      .map(([time, count]) => ({ time, count }))
+      .sort((a, b) => a.time.localeCompare(b.time));
+  }, [tourFiltered]);
+
+  useEffect(() => {
+    if (timeFilter && !timeOptions.some((option) => option.time === timeFilter)) {
+      setTimeFilter(null);
+    }
+  }, [timeFilter, timeOptions]);
+
+  const timeFiltered = useMemo(
+    () =>
+      timeFilter
+        ? tourFiltered.filter(
+            (a) => (a.departureTime ?? "").trim() === timeFilter,
+          )
+        : tourFiltered,
+    [tourFiltered, timeFilter],
+  );
+
+  // Region filter buttons: regions present for the filtered date/tour/time set
+  // (the backend already hides regions the current user cannot access).
+  const regionOptions = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; name: string; color?: string | null; count: number }
+    >();
+    for (const a of timeFiltered) {
+      if (!a.regionId) continue;
+      const cur = map.get(a.regionId) ?? {
+        id: a.regionId,
+        name: a.regionName ?? "Region",
+        color: a.regionColor ?? null,
+        count: 0,
+      };
+      cur.count += 1;
+      map.set(a.regionId, cur);
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [timeFiltered]);
+
+  useEffect(() => {
+    if (
+      regionFilter &&
+      regionFilter !== GENERAL_REGION_KEY &&
+      !regionOptions.some((region) => region.id === regionFilter)
+    ) {
+      setRegionFilter(null);
+    }
+  }, [regionFilter, regionOptions]);
+
+  const visibleFiltered = useMemo(() => {
+    if (!regionFilter || regionFilter === GENERAL_REGION_KEY) {
+      return regionFilter === GENERAL_REGION_KEY
+        ? timeFiltered.filter((a) => !a.regionId)
+        : timeFiltered;
+    }
+    return timeFiltered.filter((a) => a.regionId === regionFilter);
+  }, [timeFiltered, regionFilter]);
+
   const dispatchableDriverlessBuses = useMemo(
     () =>
-      filtered.filter(
+      visibleFiltered.filter(
         (a) =>
           (a.status === "PENDING" ||
             a.status === "DRAFT_ASSIGNED" ||
             a.status === "TRANSFERRED") &&
           needsDispatchProvider(a),
       ),
-    [filtered, providerOptions.length],
+    [visibleFiltered, providerOptions.length],
   );
 
-  const waitingItems = useMemo(
-    () => filtered.filter((a) => a.status === "WAITING_LIST").sort(sortByDate),
-    [filtered],
-  );
+  // General board = tours that are not assigned to any region.
   const realItems = useMemo(
-    () => filtered.filter((a) => a.status !== "WAITING_LIST").sort(sortByDate),
-    [filtered],
+    () => timeFiltered.filter((a) => !a.regionId).sort(sortByDate),
+    [timeFiltered],
   );
   const groupItems = useMemo(
     () => realItems.filter((a) => a.tourType === "GROUP_TOUR"),
@@ -883,21 +980,44 @@ export default function DispatchBoard({
       ),
     [realItems],
   );
-  const lateGroupItems = useMemo(
-    () => waitingItems.filter((a) => a.tourType === "GROUP_TOUR"),
-    [waitingItems],
-  );
-  const latePrivateItems = useMemo(
-    () => waitingItems.filter((a) => a.tourType === "PRIVATE_TOUR"),
-    [waitingItems],
-  );
-  const lateOtherItems = useMemo(
-    () =>
-      waitingItems.filter(
-        (a) => a.tourType !== "GROUP_TOUR" && a.tourType !== "PRIVATE_TOUR",
-      ),
-    [waitingItems],
-  );
+
+  // Region tables: all regional buses grouped by their region/branch.
+  const regionTables = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        color?: string | null;
+        items: BoardItem[];
+      }
+    >();
+    for (const a of timeFiltered) {
+      if (!a.regionId) continue;
+      const cur = map.get(a.regionId) ?? {
+        id: a.regionId,
+        name: a.regionName ?? "Region",
+        color: a.regionColor ?? null,
+        items: [],
+      };
+      cur.items.push(a);
+      map.set(a.regionId, cur);
+    }
+    return [...map.values()]
+      .map((region) => ({
+        ...region,
+        items: region.items.sort(sortByDate),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [timeFiltered]);
+
+  const shownRegionTables = useMemo(() => {
+    if (!regionFilter) return regionTables;
+    if (regionFilter === GENERAL_REGION_KEY) return [];
+    return regionTables.filter((table) => table.id === regionFilter);
+  }, [regionTables, regionFilter]);
+  const showGeneralBoard =
+    regionFilter === null || regionFilter === GENERAL_REGION_KEY;
 
   const bookingDates = useMemo(() => {
     const dates = new Set<string>();
@@ -920,26 +1040,16 @@ export default function DispatchBoard({
 
   const stats = useMemo(
     () => ({
-      pending: realItems.filter((a) => a.status === "PENDING").length,
-      dispatched: realItems.filter((a) => a.status === "DISPATCHED").length,
-      verifying: realItems.filter((a) => a.status === "VERIFYING").length,
+      pending: visibleFiltered.filter((a) => a.status === "PENDING").length,
+      dispatched: visibleFiltered.filter((a) => a.status === "DISPATCHED").length,
+      verifying: visibleFiltered.filter((a) => a.status === "VERIFYING").length,
       group: groupItems.length,
       private: privateItems.length,
       other: otherItems.length,
-      waiting: waitingItems.length,
-      total: realItems.length,
-      lateGroup: lateGroupItems.length,
-      latePrivate: latePrivateItems.length,
+      regional: visibleFiltered.filter((a) => a.status === "REGIONAL").length,
+      total: visibleFiltered.length,
     }),
-    [
-      realItems,
-      groupItems,
-      privateItems,
-      otherItems,
-      waitingItems,
-      lateGroupItems,
-      latePrivateItems,
-    ],
+    [visibleFiltered, groupItems, privateItems, otherItems],
   );
 
   const renderDateCell: NonNullable<DatePickerProps["cellRender"]> = (
@@ -1061,12 +1171,27 @@ export default function DispatchBoard({
               style={{ marginTop: 12 }}
             >
               <Space wrap size={8} align="center">
-                <Tooltip title="Every bus must be dispatched between this opening time and the cutoff on the day before departure — in both Manual and Auto mode. ADMIN cannot override this time window. Changing it here applies immediately.">
+                <Tooltip title="ON: buses can only be dispatched and crew changed between this opening time and the cutoff on the day before departure. OFF: flexible mode — admin can dispatch and change crew whenever they want.">
                   <ClockCircleOutlined style={{ color: token.colorPrimary }} />
                 </Tooltip>
                 <Text strong style={{ fontSize: 12 }}>
                   Dispatch window
                 </Text>
+                <Tooltip
+                  title={
+                    dispatchWindowEnabled
+                      ? "Turn OFF to allow dispatch and crew changes at any time"
+                      : "Turn ON to enforce the configured time window"
+                  }
+                >
+                  <Switch
+                    size="small"
+                    checked={dispatchWindowEnabled}
+                    loading={dispatchWindowEnabledSaving}
+                    disabled={!canUpdateAssignment}
+                    onChange={(enabled) => void saveDispatchWindowEnabled(enabled)}
+                  />
+                </Tooltip>
                 <TimePicker
                   size="small"
                   value={hhmmToTime(dispatchOpen ?? sealInfo?.openTime ?? "12:00")}
@@ -1077,13 +1202,25 @@ export default function DispatchBoard({
                   onChange={(time) => {
                     if (time) void saveDispatchOpen(time);
                   }}
-                  style={{ width: 78 }}
+                  style={{
+                    width: 78,
+                    opacity: dispatchWindowEnabled ? 1 : 0.55,
+                  }}
                 />
-                <Text style={{ fontSize: 12 }}>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    opacity: dispatchWindowEnabled ? 1 : 0.55,
+                  }}
+                >
                   – {sealInfo?.cutoffTime ?? "21:00"} HCM · day before
                 </Text>
               </Space>
-              {sealInfo?.sealed ? (
+              {!dispatchWindowEnabled ? (
+                <Tag color="blue" style={{ margin: 0, fontSize: 11 }}>
+                  Always open
+                </Tag>
+              ) : sealInfo?.sealed ? (
                 <Tag color="red" style={{ margin: 0, fontSize: 11 }}>
                   Date sealed
                 </Tag>
@@ -1112,7 +1249,7 @@ export default function DispatchBoard({
                 }}
               >
                 <Space wrap size={8} align="center">
-                  <Tooltip title="Automatic dispatch — at this time it fills missing crew, then dispatches all ready trips that start the next day. The date seals at this time (default 21:00 HCM) in both Manual and Auto mode; new bookings then go to the waiting list.">
+                  <Tooltip title="Automatic dispatch — at this time it fills missing crew, sends guide/provider mails, then dispatches all ready trips that start the next day (default 21:00 HCM). Dates are not sealed: new bookings still join unfull buses at night.">
                     <ScheduleOutlined style={{ color: token.colorPrimary }} />
                   </Tooltip>
                   <Text strong style={{ fontSize: 12 }}>
@@ -1148,7 +1285,7 @@ export default function DispatchBoard({
                       </Text>
                     ) : null
                   ) : (
-                    <Tooltip title="Automatic dispatch is off — the scheduled crew fill + dispatch job is paused, but the 21:00 dispatch window and date seal still apply. Dispatch the buses by hand.">
+                    <Tooltip title="Automatic dispatch is off — the scheduled crew fill + dispatch job is paused. You can still dispatch the buses by hand.">
                       <Tag style={{ margin: 0, fontSize: 11 }}>Off</Tag>
                     </Tooltip>
                   )}
@@ -1242,7 +1379,9 @@ export default function DispatchBoard({
     recallCutoff,
     dispatchOpenTime: sealInfo?.openTime ?? "12:00",
     dispatchCutoffTime: sealInfo?.cutoffTime ?? "21:00",
+    dispatchWindowEnabled,
     sealed: sealInfo?.sealed,
+    moneyRefreshKey: moneyVersion,
     groupByDeparture: true,
     onConfirm: confirmTour,
     onDispatch: dispatchAssignment,
@@ -1282,7 +1421,7 @@ export default function DispatchBoard({
         />
       )}
       <>
-        <div style={{ padding: "0 4px", position: "relative", minHeight: 120 }}>
+        <div className="dispatch-board-content" style={{ padding: "0 4px", position: "relative", minHeight: 120 }}>
           {filtered.length === 0 ? (
             <>
             <Card
@@ -1392,6 +1531,7 @@ export default function DispatchBoard({
             </>
           ) : (
             <div
+              className="dispatch-board-content"
               style={{ padding: "0 4px", position: "relative", minHeight: 120 }}
             >
           <Card
@@ -1487,8 +1627,8 @@ export default function DispatchBoard({
                       border: "none",
                     }}
                   >
-                    {filtered.length} assignment
-                    {filtered.length > 1 ? "s" : ""}
+                    {visibleFiltered.length} assignment
+                    {visibleFiltered.length !== 1 ? "s" : ""}
                   </Tag>
                   <Button
                     icon={<UnorderedListOutlined />}
@@ -1497,13 +1637,15 @@ export default function DispatchBoard({
                   >
                     Assignment list
                   </Button>
-                  <Button
-                    icon={<ClockCircleOutlined />}
-                    onClick={() => setWaitingOpen(true)}
-                    style={{ borderRadius: 10 }}
-                  >
-                    Waiting list ({waitingItems.length})
-                  </Button>
+                  {canManageRegions && (
+                    <Button
+                      icon={<GlobalOutlined />}
+                      onClick={() => setRegionsOpen(true)}
+                      style={{ borderRadius: 10 }}
+                    >
+                      Regions
+                    </Button>
+                  )}
                   <Button
                     icon={<TeamOutlined />}
                     onClick={() => setCrewAvailOpen(true)}
@@ -1539,98 +1681,343 @@ export default function DispatchBoard({
             </Row>
 
             {scheduleSettings}
-
-            {sealInfo?.sealed && (
-              <Alert
-                className="dispatch-board-seal-alert"
-                type="warning"
-                showIcon
-                style={{ marginTop: 12, borderRadius: 12 }}
-                message={`Board sealed at ${sealInfo.cutoffTime}`}
-                description={`New bookings for this date are on the waiting list. You can still change crew/vehicle and recall until the 06:00 cutoff; place late bookings on an in-time bus with free seats, even after the seal.`}
-                action={
-                  <Button
-                    size="small"
-                    onClick={() => setWaitingOpen(true)}
-                  >
-                    Waiting list ({waitingItems.length})
-                  </Button>
-                }
-              />
-            )}
           </Card>
 
-          <Card
-            size="small"
-            style={{ borderRadius: 14 }}
-            styles={{ body: { padding: 18 } }}
-          >
-            <Row gutter={[20, 20]}>
-              <BoardColumn
-                meta={TYPE_META.GROUP_TOUR}
-                items={groupItems}
-                {...columnProps}
-              />
-              <BoardColumn
-                meta={TYPE_META.PRIVATE_TOUR}
-                items={privateItems}
-                {...columnProps}
-              />
-              {otherItems.length > 0 && (
-                <BoardColumn
-                  meta={TYPE_META.OTHER}
-                  items={otherItems}
-                  {...columnProps}
-                />
-              )}
-            </Row>
-          </Card>
-
-          <Card
-            className="dispatch-board-late-section"
-            size="small"
-            style={{
-              borderRadius: 14,
-              marginTop: 16,
-              borderColor: token.colorWarning,
-            }}
-            title={
-              <Flex wrap gap={8} align="center" justify="space-between">
-                <Space wrap size={8} align="center">
-                  <Tag color="orange" style={{ margin: 0 }}>
-                    Late bookings
-                  </Tag>
-                  <Text strong>Waiting list — same grouping as in-time buses</Text>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    Tour / date / type / slot, 12 pax cap. Place on a sealed
-                    in-time bus with free seats.
-                  </Text>
-                </Space>
-                <Tag style={{ margin: 0 }}>{waitingItems.length} waiting</Tag>
+          {(tourOptions.length > 0 || regionOptions.length > 0 || canManageRegions) && (
+            <Card
+              className="dispatch-board-tour-filter"
+              size="small"
+              style={{ borderRadius: 14, marginBottom: 16 }}
+              styles={{ body: { padding: "12px 18px" } }}
+            >
+              <Flex vertical gap={10}>
+                {(regionOptions.length > 0 || canManageRegions) && (
+                  <Flex wrap gap={8} align="center">
+                    <Text strong style={{ fontSize: 12, marginRight: 4 }}>
+                      <GlobalOutlined style={{ color: token.colorPrimary }} />{" "}
+                      Filter by region:
+                    </Text>
+                    <Button
+                      size="small"
+                      shape="round"
+                      type={regionFilter === null ? "primary" : "default"}
+                      onClick={() => setRegionFilter(null)}
+                    >
+                      All regions ({timeFiltered.length})
+                    </Button>
+                    {regionOptions.length > 0 && (
+                      <Button
+                        size="small"
+                        shape="round"
+                        type={
+                          regionFilter === GENERAL_REGION_KEY
+                            ? "primary"
+                            : "default"
+                        }
+                        onClick={() =>
+                          setRegionFilter(
+                            regionFilter === GENERAL_REGION_KEY
+                              ? null
+                              : GENERAL_REGION_KEY,
+                          )
+                        }
+                      >
+                        General ({realItems.length})
+                      </Button>
+                    )}
+                    {regionOptions.map((region) => (
+                      <Button
+                        key={region.id}
+                        size="small"
+                        shape="round"
+                        type={regionFilter === region.id ? "primary" : "default"}
+                        onClick={() =>
+                          setRegionFilter(
+                            regionFilter === region.id ? null : region.id,
+                          )
+                        }
+                      >
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          {region.color && (
+                            <span
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: "50%",
+                                background: region.color,
+                                display: "inline-block",
+                              }}
+                            />
+                          )}
+                          {region.name} ({region.count})
+                        </span>
+                      </Button>
+                    ))}
+                    {canManageRegions && (
+                      <Button
+                        size="small"
+                        icon={<GlobalOutlined />}
+                        onClick={() => setRegionsOpen(true)}
+                        style={{ marginLeft: "auto" }}
+                      >
+                        Manage regions
+                      </Button>
+                    )}
+                  </Flex>
+                )}
+                {tourOptions.length > 0 && (
+                  <Flex wrap gap={8} align="center">
+                    <Text strong style={{ fontSize: 12, marginRight: 4 }}>
+                      <FilterOutlined style={{ color: token.colorPrimary }} />{" "}
+                      Filter by tour:
+                    </Text>
+                    <Button
+                      size="small"
+                      shape="round"
+                      type={tourFilter === null ? "primary" : "default"}
+                      onClick={() => setTourFilter(null)}
+                    >
+                      All tours ({filtered.length})
+                    </Button>
+                    {tourOptions.map((tour) => {
+                      const active = tourFilter === tour.name;
+                      const tourColor = tourFilterColor(tour.name);
+                      return (
+                        <Tooltip key={tour.name} title={tour.name}>
+                          <Button
+                            size="small"
+                            shape="round"
+                            type={active ? "primary" : "default"}
+                            onClick={() =>
+                              setTourFilter(active ? null : tour.name)
+                            }
+                            style={{
+                              maxWidth: "min(340px, 100%)",
+                              height: "auto",
+                              minHeight: 24,
+                              paddingTop: 2,
+                              paddingBottom: 2,
+                              ...(active
+                                ? {
+                                    background: tourColor,
+                                    borderColor: tourColor,
+                                    color: "#fff",
+                                  }
+                                : {
+                                    borderColor: `${tourColor}80`,
+                                    background: `${tourColor}12`,
+                                    color: tourColor,
+                                  }),
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
+                                maxWidth: "min(280px, 55vw)",
+                                verticalAlign: "bottom",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: "50%",
+                                  background: active ? "#fff" : tourColor,
+                                  display: "inline-block",
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <span
+                                style={{
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                  minWidth: 0,
+                                }}
+                              >
+                                {tour.name}
+                              </span>
+                            </span>{" "}
+                            ({tour.count})
+                          </Button>
+                        </Tooltip>
+                      );
+                    })}
+                  </Flex>
+                )}
+                {timeOptions.length > 0 && (
+                  <Flex wrap gap={8} align="center">
+                    <Text strong style={{ fontSize: 12, marginRight: 4 }}>
+                      <ClockCircleOutlined style={{ color: token.colorPrimary }} />{" "}
+                      Filter by time:
+                    </Text>
+                    <Button
+                      size="small"
+                      shape="round"
+                      type={timeFilter === null ? "primary" : "default"}
+                      onClick={() => setTimeFilter(null)}
+                    >
+                      All times ({tourFiltered.length})
+                    </Button>
+                    {timeOptions.map((option) => {
+                      const active = timeFilter === option.time;
+                      const color = timeSlotColor(option.time);
+                      return (
+                        <Button
+                          key={option.time}
+                          size="small"
+                          shape="round"
+                          type={active ? "primary" : "default"}
+                          onClick={() =>
+                            setTimeFilter(active ? null : option.time)
+                          }
+                          style={{
+                            ...(active
+                              ? {
+                                  background: color,
+                                  borderColor: color,
+                                  color: "#fff",
+                                }
+                              : {
+                                  borderColor: `${color}80`,
+                                  background: `${color}12`,
+                                  color,
+                                }),
+                            fontWeight: 600,
+                          }}
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 5,
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: "50%",
+                                background: active ? "#fff" : color,
+                                display: "inline-block",
+                              }}
+                            />
+                            {option.time} ({option.count})
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </Flex>
+                )}
               </Flex>
-            }
-            styles={{ body: { padding: 18 } }}
-          >
-            <Row gutter={[20, 20]}>
-              <BoardColumn
-                meta={TYPE_META.GROUP_TOUR}
-                items={lateGroupItems}
-                {...columnProps}
-              />
-              <BoardColumn
-                meta={TYPE_META.PRIVATE_TOUR}
-                items={latePrivateItems}
-                {...columnProps}
-              />
-              {lateOtherItems.length > 0 && (
+            </Card>
+          )}
+
+          {showGeneralBoard &&
+            (regionFilter === GENERAL_REGION_KEY ||
+              realItems.length > 0 ||
+              regionTables.length === 0) && (
+            <Card
+              size="small"
+              style={{ borderRadius: 14 }}
+              styles={{ body: { padding: 18 } }}
+              title={
+                <Flex wrap gap={8} align="center" justify="space-between">
+                  <Tag color="blue" style={{ margin: 0 }}>
+                    General
+                  </Tag>
+                  <Tag style={{ margin: 0 }}>
+                    {realItems.length} bus(es)
+                  </Tag>
+                </Flex>
+              }
+            >
+              <Row gutter={[20, 20]}>
                 <BoardColumn
-                  meta={TYPE_META.OTHER}
-                  items={lateOtherItems}
+                  meta={TYPE_META.GROUP_TOUR}
+                  items={groupItems}
                   {...columnProps}
                 />
-              )}
-            </Row>
-          </Card>
+                <BoardColumn
+                  meta={TYPE_META.PRIVATE_TOUR}
+                  items={privateItems}
+                  {...columnProps}
+                />
+                {otherItems.length > 0 && (
+                  <BoardColumn
+                    meta={TYPE_META.OTHER}
+                    items={otherItems}
+                    {...columnProps}
+                  />
+                )}
+              </Row>
+            </Card>
+          )}
+
+          {shownRegionTables.map((region) => {
+            const regionGroupItems = region.items.filter(
+              (item) => item.tourType === "GROUP_TOUR",
+            );
+            const regionPrivateItems = region.items.filter(
+              (item) => item.tourType === "PRIVATE_TOUR",
+            );
+            const regionOtherItems = region.items.filter(
+              (item) =>
+                item.tourType !== "GROUP_TOUR" &&
+                item.tourType !== "PRIVATE_TOUR",
+            );
+            return (
+              <Card
+                key={region.id}
+                className="dispatch-board-region-section"
+                size="small"
+                style={{
+                  borderRadius: 14,
+                  marginTop: 16,
+                  borderColor: region.color || token.colorWarning,
+                }}
+                title={
+                  <Flex wrap gap={8} align="center" justify="space-between">
+                    <Tag color={region.color || "orange"} style={{ margin: 0 }}>
+                      {region.name}
+                    </Tag>
+                    <Tag style={{ margin: 0 }}>
+                      {region.items.length} bus(es)
+                    </Tag>
+                  </Flex>
+                }
+                styles={{ body: { padding: 18 } }}
+              >
+                <Row gutter={[20, 20]}>
+                  <BoardColumn
+                    meta={TYPE_META.GROUP_TOUR}
+                    items={regionGroupItems}
+                    {...columnProps}
+                  />
+                  <BoardColumn
+                    meta={TYPE_META.PRIVATE_TOUR}
+                    items={regionPrivateItems}
+                    {...columnProps}
+                  />
+                  {regionOtherItems.length > 0 && (
+                    <BoardColumn
+                      meta={TYPE_META.OTHER}
+                      items={regionOtherItems}
+                      {...columnProps}
+                    />
+                  )}
+                </Row>
+              </Card>
+            );
+          })}
 
           <Alert
             className="dispatch-board-summary"
@@ -1684,8 +2071,8 @@ export default function DispatchBoard({
                 </Col>
                 <Col flex="1 1 0" style={{ minWidth: 86, textAlign: "center" }}>
                   <Statistic
-                    title="Waiting"
-                    value={stats.waiting}
+                    title="Regional"
+                    value={stats.regional}
                     styles={{ title: { fontSize: 12 }, content: { fontSize: 16, color: "#fa8c16" } }}
                   />
                 </Col>
@@ -1729,6 +2116,7 @@ export default function DispatchBoard({
         onClose={() => setAdditionsTarget(null)}
         onDone={() => {
           loadBoard(true);
+          setMoneyVersion((v) => v + 1);
           onChanged?.();
         }}
       />
@@ -1770,16 +2158,13 @@ export default function DispatchBoard({
         open={!!templateTarget}
         onClose={() => setTemplateTarget(null)}
       />
-      <WaitingListDrawer
-        open={waitingOpen}
-        onClose={() => setWaitingOpen(false)}
-        items={waitingItems}
-        boardItems={realItems}
-        onAssign={assignWaitingBooking}
-        assigningKey={assigningWaitingKey}
-        onSendAccepted={sendLateAcceptedMail}
-        sendingKey={sendingAcceptedKey}
-        sealed={sealInfo?.sealed}
+      <RegionManagerModal
+        open={regionsOpen}
+        onClose={() => setRegionsOpen(false)}
+        onChanged={() => {
+          loadBoard(true);
+          onChanged?.();
+        }}
       />
       {dispatchProviderModal}
       {bulkDispatchProviderModal}
