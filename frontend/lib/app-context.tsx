@@ -163,9 +163,11 @@ export function AppProvider({
     if (!company || typeof document === "undefined") return;
     const nextBrand = company.shortName?.trim() || BRAND;
     // Always keep the favicon on the square PNG endpoint (never the wide logo).
-    const iconHref = `/site-icon?size=192&v=${encodeURIComponent(
-      company.logoUrl?.trim() || "default",
-    )}`;
+    // Version by logo URL only so browsers pick up a newly uploaded logo; the
+    // server-rendered links stay on the stable /site-icon?size=... URLs.
+    const logoVersion = encodeURIComponent(company.logoUrl?.trim() || "default");
+    const iconHref = (size: "192" | "512") =>
+      `/site-icon?size=${size}&v=${logoVersion}`;
     const brandSeen = seenBrandsRef.current.includes(nextBrand);
     if (!brandSeen) seenBrandsRef.current.push(nextBrand);
 
@@ -198,12 +200,14 @@ export function AppProvider({
       if (links.length === 0) {
         const link = document.createElement("link");
         link.rel = "icon";
-        link.href = iconHref;
+        link.href = iconHref("192");
         link.type = "image/png";
+        link.sizes = "192x192";
         document.head.appendChild(link);
       } else {
         for (const link of links) {
-          link.href = iconHref;
+          const isLarge = (link.getAttribute("sizes") || "").startsWith("512");
+          link.href = iconHref(isLarge ? "512" : "192");
           link.type = "image/png";
         }
       }
@@ -215,10 +219,10 @@ export function AppProvider({
       if (appleLinks.length === 0) {
         const link = document.createElement("link");
         link.rel = "apple-touch-icon";
-        link.href = iconHref;
+        link.href = iconHref("192");
         document.head.appendChild(link);
       } else {
-        for (const link of appleLinks) link.href = iconHref;
+        for (const link of appleLinks) link.href = iconHref("192");
       }
     };
 

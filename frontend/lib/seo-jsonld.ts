@@ -47,7 +47,10 @@ export function buildOrganizationJsonLd(company: CompanyInfo) {
     url: site,
     description: SITE_DESCRIPTION,
     image: absoluteUrl("/opengraph-image"),
-    logo: absoluteUrl("/icon.svg"),
+    // Square PNG generated from the uploaded company logo. Do not point this
+    // at /icon.svg: Google's organization logo guidelines expect a square
+    // raster image, and the SVG is only the generic fallback mark.
+    logo: absoluteUrl("/site-icon?size=512"),
     email: company.email ?? undefined,
     telephone: company.phone ?? undefined,
     address: {

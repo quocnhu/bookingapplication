@@ -10,7 +10,7 @@
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.NEXT_PUBLIC_WEBSITE_URL ||
-  "https://sunshine-travel.vn"
+  "https://quocnhu.online"
 ).replace(/\/+$/, "");
 
 export const BRAND = "Hana Tourist";
