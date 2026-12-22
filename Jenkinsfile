@@ -6,6 +6,15 @@ pipeline {
     DOCKERHUB_BACKEND_REPO = 'booking-backend'
     DOCKERHUB_FRONTEND_REPO = 'booking-frontend'
     KEEP_IMAGE_VERSIONS = '3'
+    SEED_ADMIN_EMAIL = 'admin@booking.local'
+  }
+
+  parameters {
+    booleanParam(
+      name: 'SEED_DATA',
+      defaultValue: false,
+      description: 'Run the backend master-data seed after deploying (fresh database or intentional reseed; overwrites master data from seed-data.json).'
+    )
   }
 
   options {
@@ -111,6 +120,19 @@ pipeline {
     stage('Deploy application') {
       steps {
         sh './scripts/ci/deploy.sh'
+      }
+    }
+
+    stage('Seed database') {
+      when {
+        expression { params.SEED_DATA }
+      }
+      steps {
+        withCredentials([
+          string(credentialsId: 'booking-seed-admin-password', variable: 'SEED_ADMIN_PASSWORD')
+        ]) {
+          sh './scripts/ci/seed.sh'
+        }
       }
     }
 

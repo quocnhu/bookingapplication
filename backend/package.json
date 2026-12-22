@@ -14,17 +14,7 @@
     "start:prod": "DOTENV_CONFIG_PATH=.env.production node -r ./register-aliases.js dist/main",
     "prisma:generate": "prisma generate",
     "prisma:seed": "prisma db seed",
-    "seed": "tsx prisma/seed.ts",
-    "seed:demo": "tsx prisma/demo-seed.ts",
-    "seed:bookings": "tsx prisma/seed-bookings.ts",
-    "seed:feed": "tsx prisma/seed-feed.ts",
-    "seed:google": "tsx prisma/seed-google-login.ts",
-    "seed:users": "tsx prisma/seed-users.ts",
-    "seed:current": "tsx prisma/seed-current.ts",
-    "seed:tour-details": "tsx prisma/seed-tour-details.ts",
-    "seed:tour-categories": "tsx prisma/seed-tour-categories.ts",
-    "seed:tour-images": "tsx prisma/seed-tour-images.ts",
-    "reset:feed": "tsx prisma/reset-feed.ts",
+    "seed:infra": "tsx prisma/seed-infra.ts",
     "prisma:migrate": "prisma migrate dev",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
@@ -121,6 +111,6 @@
     }
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed-infra.ts"
   }
 }
