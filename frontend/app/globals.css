@@ -1954,24 +1954,26 @@ html.dark .home-highlight-viewport {
   );
 }
 
+/* In normal flow below the tour name — never overlays the title/image. */
 .home-highlight-card-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
-  color: #fde68a;
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #92400e;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  border: 1px solid rgba(245, 158, 11, 0.55);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+html.dark .home-highlight-card-badge {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
 }
 
 .home-highlight-card-promo {

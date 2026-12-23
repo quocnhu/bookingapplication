@@ -173,9 +173,6 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
             <CompassOutlined />
           </div>
         )}
-        <span className="home-highlight-card-badge">
-          <StarFilled /> Highlight
-        </span>
         {promo && <span className="home-highlight-card-promo">-{discount}%</span>}
       </div>
       <div className="home-highlight-card-body">
@@ -191,6 +188,9 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
           ))}
         </Flex>
         <h3 title={tour.name}>{tour.name}</h3>
+        <span className="home-highlight-card-badge">
+          <StarFilled /> Highlight
+        </span>
         <div className="home-highlight-card-meta">
           <span>
             <ClockCircleOutlined /> {formatTourDuration(tour)}
