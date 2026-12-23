@@ -31,13 +31,18 @@ export class GmailAuthService {
 
   buildConnectUrl(state?: Record<string, unknown>): string {
     const client = this.getOAuthClient();
+    // encodeURIComponent/state round-trip: encode the JSON state as base64url
+    // so the callback can reliably recover accountId when reconnecting.
+    const encodedState = state
+      ? Buffer.from(JSON.stringify(state), 'utf-8').toString('base64url')
+      : undefined;
     return client.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
       scope: GMAIL_SCOPES,
       // No login_hint: the user can choose any Google mailbox on the consent
       // screen, and the connected address is stored per GmailAccount row.
-      ...(state ? { state: JSON.stringify(state) } : {}),
+      ...(encodedState ? { state: encodedState } : {}),
     });
   }
 

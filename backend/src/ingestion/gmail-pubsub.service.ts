@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { PrismaService } from '@/prisma/prisma.service';
@@ -18,6 +24,7 @@ import {
   historyCheckpointKey,
 } from '@/common/redis/redis.constants';
 import { GmailAuthService } from './gmail-auth.provider';
+import { markGmailHealthy, recordGmailFailure } from './gmail-error.util';
 import type { GmailPushPayload } from './dto/gmail-push-payload.dto';
 import {
   BOOKING_SYNC_BODY_MARKER,
@@ -87,6 +94,13 @@ export class GmailPubSubService {
       return { handled: 0, duplicates: 0, ignored: true };
     }
 
+    if (account.needsReconnect) {
+      this.logger.warn(
+        `Skipping blocked mailbox ${emailAddress} — reconnect required`,
+      );
+      return { handled: 0, duplicates: 0, ignored: true, blocked: true };
+    }
+
     const startHistoryId =
       (await this.redis.get(historyCheckpointKey(emailAddress))) ??
       account.lastHistoryId;
@@ -95,11 +109,31 @@ export class GmailPubSubService {
     );
 
     const gmail = this.auth.getGmailClient(account.refreshToken);
-    const history = await gmail.users.history.list({
-      userId: 'me',
-      startHistoryId,
-      historyTypes: ['messageAdded'],
-    });
+    let history: any;
+    try {
+      history = await gmail.users.history.list({
+        userId: 'me',
+        startHistoryId,
+        historyTypes: ['messageAdded'],
+      });
+    } catch (err) {
+      const info = await recordGmailFailure(this.prisma, account.id, err);
+      if (info.isAuthError) {
+        this.logger.error(
+          `Gmail token rejected for ${emailAddress} — mailbox blocked until reconnect: ${info.message}`,
+        );
+        // Don't throw: callers (Pub/Sub webhook/subscriber) should ACK and
+        // stop retrying a permanently revoked token.
+        return {
+          handled: 0,
+          duplicates: 0,
+          ignored: true,
+          blocked: true,
+          error: info.message,
+        };
+      }
+      throw err;
+    }
 
     const messageIds = (history.data.history ?? [])
       .flatMap((h) => h.messages?.map((m) => m.id).filter(Boolean) ?? [])
@@ -233,6 +267,8 @@ export class GmailPubSubService {
       });
     }
 
+    await markGmailHealthy(this.prisma, account);
+
     return {
       handled,
       duplicates,
@@ -246,14 +282,35 @@ export class GmailPubSubService {
     const account = await this.prisma.gmailAccount.findUnique({
       where: { id: accountId },
     });
-    if (!account) throw new Error('Tracked mailbox not found');
-    const gmail = this.auth.getGmailClient(account.refreshToken);
-    const profile = await gmail.users.getProfile({ userId: 'me' });
-    return {
-      ok: true,
-      email: profile.data.emailAddress ?? account.email,
-      historyId: profile.data.historyId,
-    };
+    if (!account) throw new NotFoundException('Tracked mailbox not found');
+    try {
+      const gmail = this.auth.getGmailClient(account.refreshToken);
+      const profile = await gmail.users.getProfile({ userId: 'me' });
+      await markGmailHealthy(this.prisma, account);
+      return {
+        ok: true,
+        email: profile.data.emailAddress ?? account.email,
+        historyId: profile.data.historyId,
+      };
+    } catch (err) {
+      const info = await recordGmailFailure(this.prisma, account.id, err);
+      this.logger.warn(
+        `Connection test failed for ${account.email}: ${info.message}`,
+      );
+      if (info.isAuthError) {
+        throw new BadRequestException(
+          'Refresh token expired or revoked — reconnect this mailbox.',
+        );
+      }
+      if (info.isScopeError) {
+        throw new BadRequestException(
+          'Gmail permissions are missing — reconnect this mailbox to grant the required scopes.',
+        );
+      }
+      throw new BadRequestException(
+        `Mailbox connection failed: ${info.message}`,
+      );
+    }
   }
 
   private async fetchMessage(

@@ -4,6 +4,11 @@ import { randomUUID } from 'crypto';
 import Redis from 'ioredis';
 import { PrismaService } from '@/prisma/prisma.service';
 import { GmailAuthService } from '@/ingestion/gmail-auth.provider';
+import {
+  classifyGmailError,
+  markGmailHealthy,
+  recordGmailFailure,
+} from '@/ingestion/gmail-error.util';
 import { REDIS_CLIENT } from '@/common/redis/redis.constants';
 import {
   BOOKING_SYNC_BODY_MARKER,
@@ -69,6 +74,15 @@ export class BookingForwardService {
     input: BookingForwardInput,
   ): Promise<{ sent: boolean; reason?: string }> {
     let duplicateClaimKey: string | undefined;
+    let account:
+      | {
+          id: string;
+          refreshToken: string;
+          needsReconnect?: boolean;
+          lastError?: string | null;
+        }
+      | null
+      | undefined;
     try {
       if (!this.isEnabled()) return { sent: false, reason: 'DISABLED' };
 
@@ -87,15 +101,26 @@ export class BookingForwardService {
         return { sent: false, reason: 'SYSTEM_NOTICE' };
       }
 
-      const account = await this.prisma.gmailAccount.findUnique({
+      account = await this.prisma.gmailAccount.findUnique({
         where: { email: input.mailbox },
-        select: { refreshToken: true },
+        select: {
+          id: true,
+          refreshToken: true,
+          needsReconnect: true,
+          lastError: true,
+        },
       });
       if (!account) {
         this.logger.warn(
           `Cannot forward ${input.bookingRef}: mailbox ${input.mailbox} is not tracked`,
         );
         return { sent: false, reason: 'MAILBOX_NOT_TRACKED' };
+      }
+      if (account.needsReconnect) {
+        this.logger.warn(
+          `Cannot forward ${input.bookingRef}: mailbox ${input.mailbox} needs reconnecting`,
+        );
+        return { sent: false, reason: 'MAILBOX_NEEDS_RECONNECT' };
       }
 
       // A duplicate booking mail should notify the operator at most once.
@@ -162,6 +187,7 @@ export class BookingForwardService {
       this.logger.log(
         `Forwarded ${input.bookingRef} (${input.outcome}) to ${recipients.join(', ')} — gmail id ${result.data.id}`,
       );
+      await markGmailHealthy(this.prisma, account);
       return { sent: true };
     } catch (err) {
       // The notice was not delivered — release the claim so a later duplicate
@@ -173,13 +199,15 @@ export class BookingForwardService {
           /* best-effort */
         }
       }
-      const e = err as { code?: number; message?: string };
-      const hint =
-        e.code === 403 || /insufficient|scope/i.test(e.message ?? '')
-          ? ' (reconnect the mailbox to grant the gmail.send scope)'
-          : '';
+      const info = classifyGmailError(err);
+      if (account?.id) {
+        await recordGmailFailure(this.prisma, account.id, info);
+      }
+      const hint = info.isScopeError
+        ? ' (reconnect the mailbox to grant the gmail.send scope)'
+        : '';
       this.logger.error(
-        `Failed to forward ${input.bookingRef}: ${e.message ?? err}${hint}`,
+        `Failed to forward ${input.bookingRef}: ${info.message ?? err}${hint}`,
       );
       return { sent: false, reason: 'SEND_FAILED' };
     }

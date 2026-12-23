@@ -448,9 +448,12 @@ export default function UsersPage() {
           r.data?.historyId ? ` · history ${r.data.historyId}` : ""
         }`,
       );
-      loadMailboxes();
     } catch (e) {
       message.error(getErrorMessage(e, "Refresh token invalid — reconnect"));
+    } finally {
+      // Refresh even on failure so a newly blocked mailbox is shown as
+      // "Reconnect needed" right away.
+      loadMailboxes();
     }
   };
 
@@ -462,9 +465,10 @@ export default function UsersPage() {
           ? `Watch renewed until ${new Date(r.data.watchExpiration).toLocaleString()}`
           : "Watch renewed",
       );
-      loadMailboxes();
     } catch (e) {
       message.error(getErrorMessage(e, "Failed to renew watch"));
+    } finally {
+      loadMailboxes();
     }
   };
 
@@ -902,7 +906,17 @@ export default function UsersPage() {
       filters: [{ text: "Active", value: true }, { text: "Expired", value: false }],
       onFilter: (v: any, r: any) => r.isWatchActive === v,
       render: (_: any, r: any) =>
-        r.isWatchActive ? (
+        r.needsReconnect ? (
+          <Tooltip
+            title={
+              r.lastError
+                ? `Blocked: ${r.lastError}. Reconnect this mailbox to resume.`
+                : "Refresh token expired or revoked. Reconnect this mailbox to resume."
+            }
+          >
+            <Tag color="red">Blocked · reconnect</Tag>
+          </Tooltip>
+        ) : r.isWatchActive ? (
           <Tooltip title="Renews automatically when 1 day or less remains. Use Renew watch to reset it now.">
             <Tag color={r.expiresInDays <= 1 ? "orange" : "green"}>
               Active · {r.expiresInDays}d left
@@ -961,13 +975,25 @@ export default function UsersPage() {
       title: "Connected",
       dataIndex: "createdAt",
       key: "createdAt",
-      width: 160,
+      width: 190,
       filters: Array.from(new Set(mailboxes.map((m: any) => m.createdAt ? new Date(m.createdAt).toLocaleDateString() : null).filter(Boolean))).sort().map((d: any) => ({ text: d, value: d })),
       onFilter: (v: any, r: any) => r.createdAt ? new Date(r.createdAt).toLocaleDateString().includes(String(v)) : false,
-      render: (v: any) => (
-        <span style={{ whiteSpace: "nowrap" }}>
-          {v ? new Date(v).toLocaleString() : "—"}
-        </span>
+      render: (v: any, r: any) => (
+        <Flex vertical gap={2}>
+          <Tag
+            color={r.needsReconnect ? "red" : r.isWatchActive ? "green" : "orange"}
+            style={{ margin: 0, width: "fit-content" }}
+          >
+            {r.needsReconnect
+              ? "Reconnect needed"
+              : r.isWatchActive
+                ? "Connected"
+                : "Watch expired"}
+          </Tag>
+          <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>
+            {v ? new Date(v).toLocaleString() : "—"}
+          </span>
+        </Flex>
       ),
     },
     {
@@ -1001,10 +1027,13 @@ export default function UsersPage() {
                     {
                       key: "renew",
                       label: "Renew watch",
+                      disabled: !!r.needsReconnect,
                     },
                     {
                       key: "reconnect",
-                      label: "Reconnect",
+                      label: r.needsReconnect
+                        ? "Reconnect (required)"
+                        : "Reconnect",
                     },
                     { type: "divider" as const },
                     {
@@ -1178,13 +1207,34 @@ export default function UsersPage() {
                         </Flex>
                       }
                     >
+                      {mailboxes.some((m: any) => m.needsReconnect) && (
+                        <Alert
+                          type="error"
+                          showIcon
+                          style={{ marginBottom: 12 }}
+                          message={`${mailboxes.filter((m: any) => m.needsReconnect).length} mailbox(es) blocked — refresh token expired or revoked`}
+                          description={
+                            <span>
+                              {mailboxes
+                                .filter((m: any) => m.needsReconnect)
+                                .map((m: any) => (
+                                  <span key={m.id} style={{ display: "block" }}>
+                                    <strong>{m.email}</strong>
+                                    {m.lastError ? ` — ${m.lastError}` : ""} — click{" "}
+                                    <strong>Reconnect (required)</strong> in Actions.
+                                  </span>
+                                ))}
+                            </span>
+                          }
+                        />
+                      )}
                       <Table
                         rowKey="id"
                         size="small"
                         columns={mailboxColumns}
                         dataSource={mailboxes}
                         loading={mailboxesLoading}
-                        scroll={{ x: 1250, y: tableHeight }}
+                        scroll={{ x: 1300, y: tableHeight }}
                         pagination={{
                           pageSize: 10,
                           showSizeChanger: true,

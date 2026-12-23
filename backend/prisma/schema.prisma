@@ -1249,13 +1249,19 @@ model PaymentPeriodLine {
 // ─── UTILS & PUB/SUB MAILBOX ──────────────────────────────────────────
 
 model GmailAccount {
-  id              String   @id @default(uuid())
-  email           String   @unique
+  id              String    @id @default(uuid())
+  email           String    @unique
   lastHistoryId   String
   watchExpiration DateTime
   refreshToken    String
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  // Set when Google rejects the stored refresh token (expired / revoked).
+  // Blocked accounts are skipped by polling/watch renewal/forwarding until
+  // the user reconnects the mailbox via OAuth.
+  needsReconnect  Boolean   @default(false)
+  lastError       String?
+  lastErrorAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 model RawData {

@@ -56,7 +56,11 @@ export class GmailPollService implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      const accounts = await this.prisma.gmailAccount.findMany();
+      // Skip blocked mailboxes until the user reconnects them — avoids
+      // hammering Gmail with a revoked token every poll interval.
+      const accounts = await this.prisma.gmailAccount.findMany({
+        where: { needsReconnect: false },
+      });
       for (const account of accounts) {
         try {
           const result = await this.gmailPubSub.handlePush({
