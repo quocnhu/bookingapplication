@@ -36,6 +36,8 @@ import {
   parseVndPerUsd,
 } from './currency.util';
 
+const PAYPAL_RATE_SETTING_KEY = 'paypal_vnd_per_usd';
+
 type PayPalCapture = {
   id?: string;
   status?: string;
@@ -83,20 +85,35 @@ export class PaymentService {
   }
 
   /**
-   * Server-side VND/USD rate. Read from the backend env only; the browser can
-   * never supply or override it. Returns null when the configured value is not
-   * a sane rate, so a typo fails closed instead of charging the wrong amount.
+   * Server-side VND/USD rate. Admin-editable value in SystemSetting wins;
+   * otherwise fall back to PAYPAL_VND_PER_USD env, then the default. The
+   * browser can never supply or override it. Returns null when the configured
+   * value is not a sane rate, so a typo fails closed instead of charging the
+   * wrong amount.
    */
-  private get vndPerUsd(): number | null {
-    return parseVndPerUsd(process.env.PAYPAL_VND_PER_USD);
+  private async vndPerUsdFromSettings(): Promise<{
+    rate: number | null;
+    source: 'database' | 'env' | 'default';
+  }> {
+    const setting = await this.prisma.systemSetting
+      .findUnique({ where: { key: PAYPAL_RATE_SETTING_KEY } })
+      .catch(() => null);
+    if (setting?.value != null && setting.value.trim() !== '') {
+      return { rate: parseVndPerUsd(setting.value), source: 'database' };
+    }
+    const envValue = process.env.PAYPAL_VND_PER_USD;
+    if (envValue != null && String(envValue).trim() !== '') {
+      return { rate: parseVndPerUsd(envValue), source: 'env' };
+    }
+    return { rate: DEFAULT_VND_PER_USD, source: 'default' };
   }
 
   isConfigured(): boolean {
     return !!this.clientId && !!this.clientSecret;
   }
 
-  publicConfig() {
-    const rate = this.vndPerUsd;
+  async publicConfig() {
+    const { rate } = await this.vndPerUsdFromSettings();
     return {
       // A broken/missing VND->USD rate must fail closed: don't offer PayPal,
       // because the server refuses to compute an amount with it.
@@ -107,6 +124,47 @@ export class PaymentService {
       currency: this.currency,
       vndPerUsd: rate ?? DEFAULT_VND_PER_USD,
     };
+  }
+
+  /** Admin settings screen: current rate + whether it comes from DB/env/default. */
+  async getPayPalSettings() {
+    const current = await this.vndPerUsdFromSettings();
+    return {
+      vndPerUsd: current.rate ?? DEFAULT_VND_PER_USD,
+      source: current.source,
+      envFallback: parseVndPerUsd(process.env.PAYPAL_VND_PER_USD),
+      currency: this.currency,
+      configured: this.isConfigured(),
+      mode: this.mode,
+    };
+  }
+
+  /** Admin-only update. Existing orders keep the exchangeRate stored on them. */
+  async updatePayPalSettings(vndPerUsd: number, actor: AuthenticatedUser) {
+    const parsed = parseVndPerUsd(vndPerUsd);
+    if (parsed == null) {
+      throw new BadRequestException(
+        'VND/USD rate must be a whole number between 5,000 and 100,000',
+      );
+    }
+    const before = await this.vndPerUsdFromSettings();
+    await this.prisma.systemSetting.upsert({
+      where: { key: PAYPAL_RATE_SETTING_KEY },
+      update: { value: String(parsed) },
+      create: { key: PAYPAL_RATE_SETTING_KEY, value: String(parsed) },
+    });
+    await this.audit.log({
+      entityType: 'SystemSetting',
+      entityId: PAYPAL_RATE_SETTING_KEY,
+      action: 'UPDATE',
+      beforeData: {
+        vndPerUsd: before.rate ?? DEFAULT_VND_PER_USD,
+        source: before.source,
+      },
+      afterData: { vndPerUsd: parsed, source: 'database' },
+      changedBy: actor.id,
+    });
+    return this.getPayPalSettings();
   }
 
   private pendingTtlMinutes(): number {
@@ -385,17 +443,21 @@ export class PaymentService {
     return booking;
   }
 
-  private providerAmount(bookingCurrency: string, amount: number) {
+  private providerAmount(
+    bookingCurrency: string,
+    amount: number,
+    vndPerUsd: number | null,
+  ) {
     const result = convertBookingAmount(
       amount,
       bookingCurrency,
       this.currency,
-      this.vndPerUsd,
+      vndPerUsd,
     );
     if (!result.ok) {
       if (result.reason === 'INVALID_RATE') {
         this.logger.error(
-          `PayPal VND/USD rate is missing or outside the allowed range: ${process.env.PAYPAL_VND_PER_USD ?? '(unset)'}`,
+          `PayPal VND/USD rate is missing or outside the allowed range: ${vndPerUsd ?? '(unset)'}`,
         );
         throw new ServiceUnavailableException(
           'PayPal exchange rate is not configured correctly',
@@ -447,9 +509,11 @@ export class PaymentService {
       };
     }
 
+    const { rate: vndPerUsd } = await this.vndPerUsdFromSettings();
     const converted = this.providerAmount(
       booking.currency,
       Number(booking.totalAmount),
+      vndPerUsd,
     );
     if (converted.value < 0.01) {
       throw new BadRequestException('PayPal amount is too small');

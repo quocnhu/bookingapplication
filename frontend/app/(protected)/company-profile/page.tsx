@@ -18,6 +18,7 @@ import { message } from "@/lib/antd-message";
 import {
   BankOutlined,
   ContactsOutlined,
+  DollarOutlined,
   EnvironmentOutlined,
   FacebookOutlined,
   GlobalOutlined,
@@ -41,7 +42,7 @@ import { MessengerIcon, TikTokIcon } from "@/components/social-links";
 const { Text } = Typography;
 
 export default function CompanyProfilePage() {
-  const { hasPermission, refreshCompany } = useApp();
+  const { hasPermission, refreshCompany, user } = useApp();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -50,6 +51,40 @@ export default function CompanyProfilePage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const canUpdate = hasPermission("company.update");
+  const isAdmin = user?.role === "ADMIN";
+  const [paypalRate, setPaypalRate] = useState<number | null>(null);
+  const [paypalRateSource, setPaypalRateSource] = useState("");
+  const [savingPaypalRate, setSavingPaypalRate] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    api
+      .get("/payments/paypal/settings")
+      .then((r) => {
+        setPaypalRate(Number(r.data?.vndPerUsd ?? 26000));
+        setPaypalRateSource(String(r.data?.source ?? ""));
+      })
+      .catch(() => {
+        /* non-blocking: settings card is optional */
+      });
+  }, [isAdmin]);
+
+  const savePaypalRate = async () => {
+    if (paypalRate == null) return;
+    setSavingPaypalRate(true);
+    try {
+      const r = await api.put("/payments/paypal/settings", {
+        vndPerUsd: paypalRate,
+      });
+      setPaypalRate(Number(r.data?.vndPerUsd ?? paypalRate));
+      setPaypalRateSource(String(r.data?.source ?? "database"));
+      message.success("PayPal exchange rate updated");
+    } catch (e) {
+      message.error(getErrorMessage(e, "Failed to update PayPal exchange rate"));
+    } finally {
+      setSavingPaypalRate(false);
+    }
+  };
 
   useEffect(() => {
     api
@@ -469,6 +504,56 @@ export default function CompanyProfilePage() {
           </Flex>
         </Form>
       </Card>
+
+      {isAdmin && (
+        <Card
+          variant="borderless"
+          style={{ marginTop: 16 }}
+          title={
+            <Space>
+              <DollarOutlined />
+              PayPal exchange rate
+            </Space>
+          }
+          extra={
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Admin only
+            </Text>
+          }
+        >
+          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+            Rate used to convert VND booking totals to USD for PayPal checkout.
+            Pending/past orders keep the exchange rate stored when they were
+            created. Update it when the market rate changes.
+          </Typography.Paragraph>
+          <Flex align="center" gap={10} wrap>
+            <InputNumber
+              min={5000}
+              max={100000}
+              step={100}
+              value={paypalRate}
+              onChange={(v) =>
+                setPaypalRate(typeof v === "number" ? v : null)
+              }
+              addonAfter="VND / USD"
+              style={{ width: 200 }}
+            />
+            <Button
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={savingPaypalRate}
+              onClick={savePaypalRate}
+            >
+              Save rate
+            </Button>
+            {paypalRateSource && (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Current source: {paypalRateSource}
+              </Text>
+            )}
+          </Flex>
+        </Card>
+      )}
     </div>
   );
 }

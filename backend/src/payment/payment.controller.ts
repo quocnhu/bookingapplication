@@ -4,14 +4,17 @@ import {
   Get,
   Headers,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type { RawBodyRequest } from '@nestjs/common';
+import { RoleType } from '@prisma/client';
 import { Public } from '@/common/decorators/public.decorator';
 import { Permissions } from '@/common/decorators/permissions.decorator';
+import { Roles } from '@/common/decorators/roles.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '@/common/interfaces/authenticated-user.interface';
 import { PaymentService } from './payment.service';
@@ -21,6 +24,7 @@ import {
   CreatePayPalOrderDto,
   QueryBookingPaymentsDto,
   RecordOtaRemittanceDto,
+  UpdatePayPalSettingsDto,
 } from './dto/payment.dto';
 
 @Controller('payments')
@@ -37,6 +41,22 @@ export class PaymentController {
   @Get('paypal/config')
   paypalConfig() {
     return this.payments.publicConfig();
+  }
+
+  /** Admin-only PayPal exchange-rate settings. */
+  @Roles(RoleType.ADMIN)
+  @Get('paypal/settings')
+  paypalSettings() {
+    return this.payments.getPayPalSettings();
+  }
+
+  @Roles(RoleType.ADMIN)
+  @Put('paypal/settings')
+  updatePayPalSettings(
+    @Body() dto: UpdatePayPalSettingsDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.payments.updatePayPalSettings(dto.vndPerUsd, actor);
   }
 
   @Public()

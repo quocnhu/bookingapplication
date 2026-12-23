@@ -1,11 +1,13 @@
 import {
   IsDateString,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Length,
+  Max,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -91,6 +93,14 @@ export class RecordOtaRemittanceDto {
   note?: string;
 }
 
+
+export class UpdatePayPalSettingsDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(5000)
+  @Max(100000)
+  vndPerUsd: number;
+}
 
 export class QueryBookingPaymentsDto extends PaginationDto {
   @IsOptional()
