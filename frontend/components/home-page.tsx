@@ -237,7 +237,14 @@ export default function HomePage({
   const tours = [...initialTours].sort(
     (a, b) => Number(Boolean(b.isHighlight)) - Number(Boolean(a.isHighlight)),
   );
-  const highlightTours = initialTours.filter((tour) => tour.isHighlight);
+  const adminHighlightTours = initialTours.filter((tour) => tour.isHighlight);
+  // Admin-selected tours win. If none are selected yet, fall back to the first
+  // four tours so the moving Highlight tours box is always visible on the
+  // homepage (and the admin can override it by enabling specific tours).
+  const highlightTours =
+    adminHighlightTours.length > 0
+      ? adminHighlightTours
+      : initialTours.slice(0, 4);
   const highlightGroup =
     highlightTours.length > 0
       ? Array.from(
