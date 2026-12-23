@@ -58,6 +58,10 @@ export class CreateTourDto {
   thumbnailUrl?: string;
 
   @IsOptional()
+  @IsBoolean()
+  isHighlight?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(12)
   @IsMilitaryTime({ each: true })
@@ -210,6 +214,10 @@ export class UpdateTourDto {
   @IsOptional()
   @IsString()
   thumbnailUrl?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isHighlight?: boolean;
 
   @IsOptional()
   @IsArray()

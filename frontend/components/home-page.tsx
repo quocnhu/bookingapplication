@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Button, Card, Col, Empty, Flex, Row, Select, Tag, Typography } from "antd";
 import {
+  ArrowRightOutlined,
   CompassOutlined,
   ClockCircleOutlined,
   CalendarOutlined,
   SafetyCertificateOutlined,
+  StarFilled,
 } from "@ant-design/icons";
 import PublicHeader from "@/components/public-header";
 import PublicFooter from "@/components/public-footer";
@@ -33,6 +35,7 @@ interface HomepageTour {
   slug?: string | null;
   type: "PRIVATE_TOUR" | "GROUP_TOUR";
   thumbnailUrl?: string | null;
+  isHighlight?: boolean;
   adultPrice?: string | number | null;
   childPrice?: string | number | null;
   infantPrice?: string | number | null;
@@ -92,6 +95,127 @@ const CARD_LINE_STYLE = {
 const vnd = (value: string | number | null | undefined) =>
   `${Number(value ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} ₫`;
 
+type TourOffer = {
+  type: "PRIVATE_TOUR" | "GROUP_TOUR";
+  label: string;
+  price: number;
+  pct: number;
+  promo: boolean;
+};
+
+/** The offered Private/Group prices for one tour (shared by cards + highlight carousel). */
+function getTourOffers(tour: HomepageTour): TourOffer[] {
+  const typePrices = tour.typePrices ?? [];
+  const priceOf = (type: string) => {
+    const match = typePrices.find((p) => p.type === type);
+    if (match) {
+      return hasTypePrice(match) ? typeDisplayPrice(match) : 0;
+    }
+    return typePrices.length === 0 && type === tour.type
+      ? Number(tour.adultPrice ?? 0) || 0
+      : 0;
+  };
+  const privatePrice = priceOf("PRIVATE_TOUR");
+  const groupPrice = priceOf("GROUP_TOUR");
+  const fallbackType = tour.type ?? "PRIVATE_TOUR";
+  const baseOffers: TourOffer[] = [
+    {
+      type: "PRIVATE_TOUR",
+      label: "Private",
+      price: privatePrice,
+      pct: discountFor(tour, "PRIVATE_TOUR"),
+      promo: false,
+    },
+    {
+      type: "GROUP_TOUR",
+      label: "Group",
+      price: groupPrice,
+      pct: discountFor(tour, "GROUP_TOUR"),
+      promo: false,
+    },
+  ];
+  const offers: TourOffer[] = baseOffers
+    .filter((o) => o.price > 0)
+    .map((o) => ({ ...o, promo: isTypePromoActive(tour, o.type) }));
+  if (offers.length === 0) {
+    offers.push({
+      type: fallbackType,
+      label: fallbackType === "GROUP_TOUR" ? "Group" : "Private",
+      price: Number(tour.adultPrice ?? 0) || 0,
+      pct: discountFor(tour, fallbackType),
+      promo: isTypePromoActive(tour, fallbackType),
+    });
+  }
+  return offers;
+}
+
+function HighlightTourCard({ tour }: { tour: HomepageTour }) {
+  const offers = getTourOffers(tour);
+  const promoOffers = offers.filter((o) => o.promo);
+  const promo = promoOffers.length > 0;
+  const fromPrice = Math.min(
+    ...offers.map((o) => (o.promo ? discountedPrice(o.price, o.pct) : o.price)),
+  );
+  const href = `/tour/${tour.slug || tour.id}`;
+  const discount = promoOffers.length
+    ? Math.max(...promoOffers.map((o) => o.pct))
+    : 0;
+  const freeCancellation = formatFreeCancellation(tour.freeCancellationHours);
+
+  return (
+    <Link href={href} className="home-highlight-card">
+      <div className="home-highlight-card-media">
+        {tour.thumbnailUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={tour.thumbnailUrl} alt={tour.name} loading="lazy" decoding="async" />
+        ) : (
+          <div className="home-highlight-card-placeholder">
+            <CompassOutlined />
+          </div>
+        )}
+        <span className="home-highlight-card-badge">
+          <StarFilled /> Highlight
+        </span>
+        {promo && <span className="home-highlight-card-promo">-{discount}%</span>}
+      </div>
+      <div className="home-highlight-card-body">
+        <Flex gap={4} wrap>
+          {offers.map((offer) => (
+            <Tag
+              key={offer.type}
+              color={TYPE_COLOR[offer.type] ?? "blue"}
+              style={{ margin: 0, borderRadius: 999, fontWeight: 600 }}
+            >
+              {offer.label}
+            </Tag>
+          ))}
+        </Flex>
+        <h3 title={tour.name}>{tour.name}</h3>
+        <div className="home-highlight-card-meta">
+          <span>
+            <ClockCircleOutlined /> {formatTourDuration(tour)}
+          </span>
+          {freeCancellation && (
+            <span>
+              <SafetyCertificateOutlined /> {freeCancellation}
+            </span>
+          )}
+        </div>
+        <div className="home-highlight-card-footer">
+          <div className="home-highlight-card-price">
+            <span>From</span>
+            <strong>{vnd(fromPrice)}</strong>
+            <em>/ person</em>
+          </div>
+          <span className="home-highlight-card-cta">
+            View <ArrowRightOutlined />
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 /**
  * The home page.
  *
@@ -109,7 +233,20 @@ export default function HomePage({
   banners?: HeroBanner[];
 }) {
   const router = useRouter();
-  const tours = initialTours;
+  // Highlighted tours also come first in the normal homepage grid.
+  const tours = [...initialTours].sort(
+    (a, b) => Number(Boolean(b.isHighlight)) - Number(Boolean(a.isHighlight)),
+  );
+  const highlightTours = initialTours.filter((tour) => tour.isHighlight);
+  const highlightGroup =
+    highlightTours.length > 0
+      ? Array.from(
+          { length: Math.max(1, Math.ceil(4 / highlightTours.length)) },
+          () => highlightTours,
+        ).flat()
+      : [];
+  const highlightLoop = [...highlightGroup, ...highlightGroup];
+  const highlightDuration = Math.max(24, highlightGroup.length * 10);
   const [activeCategory, setActiveCategory] = useState("all");
   const [daysFilter, setDaysFilter] = useState("all");
 
@@ -189,6 +326,38 @@ export default function HomePage({
         </div>
       </div>
 
+      {highlightTours.length > 0 && (
+        <section className="home-highlight-shell" aria-label="Highlight tours">
+          <div className="home-highlight-header">
+            <div>
+              <div className="home-highlight-title">
+                <StarFilled /> Highlight tours
+              </div>
+              <div className="home-highlight-subtitle">
+                Featured picks — hover to pause the moving cards and click one to view details.
+              </div>
+            </div>
+          </div>
+          <div className="home-highlight-viewport">
+            <div
+              className="home-highlight-track"
+              style={
+                {
+                  "--highlight-duration": `${highlightDuration}s`,
+                } as CSSProperties
+              }
+            >
+              {highlightLoop.map((tour, index) => (
+                <HighlightTourCard
+                  key={`${tour.id}-${index}`}
+                  tour={tour}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <Flex
         flex="1"
         justify="center"
@@ -209,44 +378,7 @@ export default function HomePage({
             style={{ width: "100%" }}
           >
             {visibleTours.map((tour, index) => {
-              const typePrices = tour.typePrices ?? [];
-              const priceOf = (type: string) => {
-                const match = typePrices.find((p) => p.type === type);
-                if (match) {
-                  return hasTypePrice(match) ? typeDisplayPrice(match) : 0;
-                }
-                return typePrices.length === 0 && type === tour.type
-                  ? Number(tour.adultPrice ?? 0) || 0
-                  : 0;
-              };
-              const privatePrice = priceOf("PRIVATE_TOUR");
-              const groupPrice = priceOf("GROUP_TOUR");
-              const fallbackType = tour.type ?? "PRIVATE_TOUR";
-              const offers = [
-                {
-                  type: "PRIVATE_TOUR",
-                  label: "Private",
-                  price: privatePrice,
-                  pct: discountFor(tour, "PRIVATE_TOUR"),
-                },
-                {
-                  type: "GROUP_TOUR",
-                  label: "Group",
-                  price: groupPrice,
-                  pct: discountFor(tour, "GROUP_TOUR"),
-                },
-              ]
-                .filter((o) => o.price > 0)
-                .map((o) => ({ ...o, promo: isTypePromoActive(tour, o.type) }));
-              if (offers.length === 0) {
-                offers.push({
-                  type: fallbackType,
-                  label: fallbackType === "GROUP_TOUR" ? "Group" : "Private",
-                  price: Number(tour.adultPrice ?? 0) || 0,
-                  pct: discountFor(tour, fallbackType),
-                  promo: isTypePromoActive(tour, fallbackType),
-                });
-              }
+              const offers = getTourOffers(tour);
               const promoOffers = offers.filter((o) => o.promo);
               const promo = promoOffers.length > 0;
               return (

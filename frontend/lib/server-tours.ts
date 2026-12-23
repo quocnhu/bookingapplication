@@ -40,6 +40,7 @@ export type PublicTour = {
   slug?: string | null;
   type: "PRIVATE_TOUR" | "GROUP_TOUR";
   thumbnailUrl?: string | null;
+  isHighlight?: boolean;
   adultPrice?: number | string | null;
   childPrice?: number | string | null;
   infantPrice?: number | string | null;

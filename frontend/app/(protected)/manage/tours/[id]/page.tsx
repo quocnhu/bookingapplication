@@ -16,6 +16,7 @@ import {
   Segmented,
   Select,
   Spin,
+  Switch,
   Tabs,
   Tag,
   Typography,
@@ -83,6 +84,7 @@ interface TourState {
   regionId?: string | null;
   region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
+  isHighlight?: boolean;
   durationDays?: number | null;
   durationValue?: number | null;
   durationUnit?: "HOUR" | "DAY" | null;
@@ -246,6 +248,7 @@ export default function TourItineraryEditorPage() {
         type: tour.type,
         regionId: tour.regionId ?? null,
         thumbnailUrl: tour.thumbnailUrl,
+        isHighlight: tour.isHighlight ?? false,
         durationDays: tour.durationDays ?? 1,
         durationValue: tour.durationValue,
         durationUnit: tour.durationUnit,
@@ -309,6 +312,11 @@ export default function TourItineraryEditorPage() {
                   {tour.region.name}
                 </Tag>
               )}
+              {tour.isHighlight && (
+                <Tag color="gold" icon={<StarOutlined />}>
+                  Highlight
+                </Tag>
+              )}
               {canEdit ? (
                 <Input
                   style={{ maxWidth: 360, fontWeight: 600 }}
@@ -322,7 +330,19 @@ export default function TourItineraryEditorPage() {
               )}
             </Flex>
           </Flex>
-          <Flex gap={8} align="center">
+          <Flex gap={8} align="center" wrap>
+            {canEdit && (
+              <Flex align="center" gap={6}>
+                <Switch
+                  size="small"
+                  checked={!!tour.isHighlight}
+                  onChange={(checked) => patchTour({ isHighlight: checked })}
+                />
+                <Typography.Text style={{ fontSize: 12 }}>
+                  <StarOutlined /> Highlight homepage
+                </Typography.Text>
+              </Flex>
+            )}
             {canEdit && (
               <Segmented
                 value={mode}

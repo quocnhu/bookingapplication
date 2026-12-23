@@ -532,6 +532,10 @@ model Tour {
   // stable across a rename (the slug is only regenerated when it is empty).
   slug String? @unique
 
+  // Admin flag: shown in the moving Highlight Tours box on the homepage (and
+  // sorted before normal tours in the homepage grid).
+  isHighlight Boolean @default(false)
+
   adultPrice            Decimal?      @default(0)
   childPrice            Decimal?      @default(0)
   infantPrice           Decimal?      @default(0)

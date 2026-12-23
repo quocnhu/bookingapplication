@@ -58,6 +58,7 @@ interface Tour {
   regionId?: string | null;
   region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
+  isHighlight?: boolean;
   durationDays?: number | null;
   durationValue?: number | null;
   durationUnit?: "HOUR" | "DAY" | null;
@@ -695,6 +696,7 @@ export default function ToursPage() {
       requiresGuide: tour?.requiresGuide ?? true,
       regionId: tour?.regionId ?? null,
       thumbnailUrl: tour?.thumbnailUrl ?? null,
+      isHighlight: tour?.isHighlight ?? false,
       durationDays: tour?.durationDays ?? 1,
       durationValue: tour?.durationValue ?? tour?.durationDays ?? 1,
       durationUnit: tour?.durationUnit ?? "DAY",
@@ -773,6 +775,7 @@ export default function ToursPage() {
       requiresGuide: values.requiresGuide ?? true,
       regionId: values.regionId ?? null,
       thumbnailUrl: values.thumbnailUrl,
+      isHighlight: values.isHighlight ?? false,
       durationDays,
       durationValue,
       durationUnit,
@@ -857,6 +860,25 @@ export default function ToursPage() {
             alt="tour"
             style={{ width: 56, height: 40, borderRadius: 8, objectFit: "cover" }}
           />
+        ) : (
+          <Typography.Text type="secondary">—</Typography.Text>
+        ),
+    },
+    {
+      title: "Highlight",
+      dataIndex: "isHighlight",
+      key: "isHighlight",
+      width: 110,
+      filters: [
+        { text: "Highlighted", value: true },
+        { text: "Normal", value: false },
+      ],
+      onFilter: (v: any, r: Tour) => Boolean(r.isHighlight) === v,
+      render: (v: boolean) =>
+        v ? (
+          <Tag color="gold" style={{ margin: 0 }}>
+            Highlighted
+          </Tag>
         ) : (
           <Typography.Text type="secondary">—</Typography.Text>
         ),
@@ -1190,6 +1212,14 @@ export default function ToursPage() {
                 label: region.name,
               }))}
             />
+          </Form.Item>
+          <Form.Item
+            name="isHighlight"
+            label="Highlight on homepage"
+            valuePropName="checked"
+            extra="Shows this tour in the moving Highlight tours box on the homepage and puts it first in the homepage tour list."
+          >
+            <Switch checkedChildren="Highlighted" unCheckedChildren="Normal" />
           </Form.Item>
           <Form.Item
             name="departureLocation"
