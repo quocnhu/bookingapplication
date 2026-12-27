@@ -2025,6 +2025,20 @@ html.dark .home-highlight-card-badge {
   white-space: nowrap;
 }
 
+.home-highlight-card-departures {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home-highlight-card-departures-label {
+  color: var(--ant-color-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
 .home-highlight-card-footer {
   display: flex;
   align-items: flex-end;

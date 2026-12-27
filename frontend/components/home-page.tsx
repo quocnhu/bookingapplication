@@ -201,6 +201,26 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
             </span>
           )}
         </div>
+        {(tour.departureTimes ?? []).length > 0 && (
+          <div className="home-highlight-card-departures">
+            <span className="home-highlight-card-departures-label">
+              Departure
+            </span>
+            <Flex gap={4} wrap>
+              {(tour.departureTimes ?? []).map((time) => (
+                <Tag
+                  key={time}
+                  color={
+                    DEPARTURE_COLOR[departureLabel(time)] ?? "geekblue"
+                  }
+                  style={{ margin: 0, fontSize: 10, lineHeight: "18px" }}
+                >
+                  {formatDepartureTime(time)}
+                </Tag>
+              ))}
+            </Flex>
+          </div>
+        )}
         <div className="home-highlight-card-footer">
           <div className="home-highlight-card-price">
             <span>From</span>
