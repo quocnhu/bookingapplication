@@ -245,15 +245,18 @@ export default function HomePage({
     adminHighlightTours.length > 0
       ? adminHighlightTours
       : initialTours.slice(0, 4);
-  const highlightGroup =
-    highlightTours.length > 0
-      ? Array.from(
-          { length: Math.max(1, Math.ceil(4 / highlightTours.length)) },
-          () => highlightTours,
-        ).flat()
-      : [];
-  const highlightLoop = [...highlightGroup, ...highlightGroup];
-  const highlightDuration = Math.max(24, highlightGroup.length * 10);
+  // Only duplicate the sequence for the seamless marquee once there are at
+  // least 4 unique tours: 4 cards are wider than the 1280px container, so a
+  // duplicate tour is never visible on screen at the same time. With fewer
+  // than 4 tours, show each highlighted tour once (no repeated cards) and use
+  // a gentle left→right shuttle animation.
+  const canLoop = highlightTours.length >= 4;
+  const highlightLoop = canLoop
+    ? [...highlightTours, ...highlightTours]
+    : highlightTours;
+  const highlightDuration = canLoop
+    ? Math.max(24, highlightTours.length * 10)
+    : 7;
   const [activeCategory, setActiveCategory] = useState("all");
   const [daysFilter, setDaysFilter] = useState("all");
 
@@ -347,7 +350,11 @@ export default function HomePage({
           </div>
           <div className="home-highlight-viewport">
             <div
-              className="home-highlight-track"
+              className={`home-highlight-track ${
+                canLoop
+                  ? "home-highlight-track--loop"
+                  : "home-highlight-track--shuttle"
+              }`}
               style={
                 {
                   "--highlight-duration": `${highlightDuration}s`,
