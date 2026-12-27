@@ -174,11 +174,7 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
     <Link
       href={href}
       className="home-highlight-card"
-      style={
-        promo
-          ? { borderColor: "rgba(220,38,38,0.35)" }
-          : undefined
-      }
+      style={{ "--highlight-accent": priceColor } as CSSProperties}
     >
       <div className="home-highlight-card-media">
         {tour.thumbnailUrl ? (
