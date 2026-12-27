@@ -340,9 +340,6 @@ export default function HomePage({
               <div className="home-highlight-title">
                 <StarFilled /> Highlight tours
               </div>
-              <div className="home-highlight-subtitle">
-                Featured picks — hover to pause the moving cards and click one to view details.
-              </div>
             </div>
           </div>
           <div className="home-highlight-viewport">
