@@ -17,6 +17,11 @@ import { NotificationsGateway } from '@/notifications/notifications.gateway';
 import { ASSIGN_QUEUE } from './queue.constants';
 import { AssignJobData } from './assignment.queue';
 import { isUnpaidPayPalBooking } from '@/common/utils/unpaid-booking.util';
+import {
+  assignmentDeparturePeriod,
+  departurePeriod,
+  matchesDepartureSlot,
+} from '@/common/utils/departure-time.util';
 
 /** A trip (bus) carrying at most 12 passengers — per bookingflow.md. */
 const BUS_MAX_PAX = 12;
@@ -75,6 +80,15 @@ export class AssignmentProcessor extends WorkerHost {
       return { skipped: true, reason: 'GROUP_PARENT' };
     if (!booking.startingDate)
       return { skipped: true, reason: 'NO_START_DATE' };
+    // A booking whose OTA product name did not match any Tour must not create
+    // a ghost bus/tour name on the Dispatch Board. Keep it unassigned until an
+    // admin links it to a real Tour (then it will be auto-assigned normally).
+    if (!booking.tourId || !booking.tour) {
+      this.logger.warn(
+        `Booking ${booking.bookingRef} has no matched Tour (tourName="${booking.tourName ?? ''}") — skipping auto-assign`,
+      );
+      return { skipped: true, reason: 'TOUR_NOT_MATCHED' };
+    }
 
     // Regional tours (tour.regionId set, e.g. Mui Ne in Central Region) are
     // handled from their region's table on the Dispatch Board (REGIONAL) —
@@ -212,9 +226,18 @@ export class AssignmentProcessor extends WorkerHost {
         code: { startsWith: `${label} Bus -` },
         startDate: { gte: dayStart, lt: dayEnd },
       },
-      select: { code: true },
+      select: {
+        code: true,
+        bookings: { select: { departureTime: true } },
+      },
     });
-    const numbers = existing
+    // Numbering restarts at 1 for each morning (<12:00) and afternoon (>=12:00)
+    // group of buses on the same day/type.
+    const requestedPeriod = departurePeriod(booking.departureTime);
+    const samePeriod = existing.filter(
+      (a) => assignmentDeparturePeriod(a.bookings) === requestedPeriod,
+    );
+    const numbers = samePeriod
       .map((a) => parseInt((a.code ?? '').split('-')[1]?.trim() ?? '0', 10))
       .filter((n) => !Number.isNaN(n));
     const nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
@@ -304,8 +327,6 @@ export class AssignmentProcessor extends WorkerHost {
       orderBy: [{ startDate: 'asc' }],
     });
 
-    const requestedSlot =
-      String(booking.departureTime ?? '').trim() || null;
     const typeOk = (a: any) => {
       // Get tour name from assignment's first booking's tour relation
       const aTourName = a.tourName ?? a.bookings[0]?.tour?.name;
@@ -322,14 +343,9 @@ export class AssignmentProcessor extends WorkerHost {
     };
     // Departure slot: a bus only accepts bookings for the same departure time
     // (e.g. 07:30 vs 09:30 vs 12:00 stay on separate buses). A bus without a
-    // slot yet (legacy/unscheduled bookings) accepts any slot.
-    const slotOk = (a: any) => {
-      if (!requestedSlot) return true;
-      const slots = (a.bookings ?? [])
-        .map((b: any) => String(b.departureTime ?? '').trim())
-        .filter(Boolean);
-      return slots.length === 0 || slots.includes(requestedSlot);
-    };
+    // slot yet (empty/legacy/unscheduled bookings) accepts any slot.
+    const slotOk = (a: any) =>
+      matchesDepartureSlot(booking.departureTime, a.bookings);
     const capOk = (a: any) => {
       const used = a.bookings.reduce(
         (sum: number, b: any) => sum + (b.totalPax ?? 0),

@@ -198,6 +198,12 @@ export class AssignBookingsDto {
   bookingIds: string[];
 }
 
+/** Manually split one booking out of its current bus into a new bus. */
+export class CreateBusFromBookingDto {
+  @IsString()
+  bookingId: string;
+}
+
 /** Reorder passengers within a bus (drag-and-drop, bookingflow.md step 3). */
 export class ReorderBookingsDto {
   @IsArray()

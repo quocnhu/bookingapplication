@@ -21,11 +21,19 @@ export interface BookingItem {
   notes?: string | null;
   status?: string; // Booking status: PENDING, ASSIGNED, CANCELED
   regionalBooking?: boolean;
+  tourName?: string | null;
   tourType?: string | null; // PRIVATE_TOUR | GROUP_TOUR
   // Provenance: the bus it was moved out of (keeps the red colour on the board).
   // The code is kept as text because an emptied regional bus is deleted.
   movedFromBus?: { code?: string; vehicle?: { plateNumber?: string } } | null;
   movedFromBusCode?: string | null;
+}
+
+export interface MoveTargetOption {
+  id: string;
+  code: string;
+  departureTime?: string | null;
+  freeSeats: number;
 }
 
 export interface PickupInfoItem {

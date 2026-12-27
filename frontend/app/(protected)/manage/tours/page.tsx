@@ -59,6 +59,7 @@ interface Tour {
   region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
   isHighlight?: boolean;
+  aliases?: string[];
   durationDays?: number | null;
   durationValue?: number | null;
   durationUnit?: "HOUR" | "DAY" | null;
@@ -697,6 +698,7 @@ export default function ToursPage() {
       regionId: tour?.regionId ?? null,
       thumbnailUrl: tour?.thumbnailUrl ?? null,
       isHighlight: tour?.isHighlight ?? false,
+      aliases: tour?.aliases ?? [],
       durationDays: tour?.durationDays ?? 1,
       durationValue: tour?.durationValue ?? tour?.durationDays ?? 1,
       durationUnit: tour?.durationUnit ?? "DAY",
@@ -776,6 +778,7 @@ export default function ToursPage() {
       regionId: values.regionId ?? null,
       thumbnailUrl: values.thumbnailUrl,
       isHighlight: values.isHighlight ?? false,
+      aliases: values.aliases ?? [],
       durationDays,
       durationValue,
       durationUnit,
@@ -1137,6 +1140,18 @@ export default function ToursPage() {
             rules={[{ required: true, message: "Tour name required" }]}
           >
             <Input placeholder="e.g. Ha Long Bay Full Day" />
+          </Form.Item>
+          <Form.Item
+            name="aliases"
+            label="Alternative / translated names"
+            extra="OTA emails may use a translated product name (e.g. Chinese). Add matching names here so bookings link to this tour automatically."
+          >
+            <Select
+              mode="tags"
+              tokenSeparators={[","]}
+              placeholder="e.g. 私人机场接送服务 - 胡志明市"
+              options={[]}
+            />
           </Form.Item>
           <Row gutter={12}>
             <Col span={8}>

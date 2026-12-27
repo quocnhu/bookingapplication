@@ -8,6 +8,7 @@ import {
   Flex,
   List,
   message,
+  Modal,
   Select,
   Progress,
   Popover,
@@ -43,7 +44,13 @@ import {
 } from "@ant-design/icons";
 import type { CSSProperties, ReactNode } from "react";
 import dayjs, { Dayjs } from "dayjs";
-import type { BoardCrew, BoardItem, BookingItem, TourMeta } from "./types";
+import type {
+  BoardCrew,
+  BoardItem,
+  BookingItem,
+  MoveTargetOption,
+  TourMeta,
+} from "./types";
 import MarqueeText from "@/components/MarqueeText";
 import { useTourMoney } from "./use-tour-money";
 import { useApp } from "@/lib/app-context";
@@ -72,6 +79,10 @@ let draggingBookingId: string | null = null;
 // the target bus really has room for the dragged booking's pax.
 let draggingFromAssignmentId: string | null = null;
 let draggingPax: number | null = null;
+
+export function getDraggingBookingId(): string | null {
+  return draggingBookingId;
+}
 
 function readDraggedBookingId(e: React.DragEvent): string | null {
   return draggingBookingId ?? e.dataTransfer.getData("text/plain") ?? null;
@@ -547,6 +558,8 @@ export default function BoardCard({
   recalling,
   onRecall,
   onMoveBooking,
+  onCreateNewBus,
+  getMoveTargets,
   onTemplate,
   onVerify,
   onReject,
@@ -584,6 +597,11 @@ export default function BoardCard({
     beforeBookingId?: string | null,
     position?: "before" | "after",
   ) => void;
+  onCreateNewBus?: (bookingId: string) => void;
+  getMoveTargets?: (
+    booking: BookingItem,
+    source: BoardItem,
+  ) => MoveTargetOption[];
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -629,6 +647,9 @@ export default function BoardCard({
     return map;
   }, [money]);
   const [dragOver, setDragOver] = useState(false);
+  const [moveTargetBookingId, setMoveTargetBookingId] = useState<string | null>(
+    null,
+  );
   // The insertion position is shown (above/below the hovered row) instead of
   // highlighting the whole row, which was misleading - it looked like that
   // booking would be replaced. rowId + pos live in one state so they can
@@ -1635,7 +1656,7 @@ export default function BoardCard({
                     (interactive && activeBookings.length > 1
                       ? "18px "
                       : "") +
-                    "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 24px",
+                    "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 102px",
                   alignItems: "center",
                   gap: 8,
                   padding: "2px 8px",
@@ -1706,7 +1727,7 @@ export default function BoardCard({
                   textAlign: "center",
                 }}
               >
-                INFO
+                INFO / ACTION
               </Text>
             </div>
             <List
@@ -1826,7 +1847,7 @@ export default function BoardCard({
                       (interactive && !isRegional && activeBookings.length > 1
                         ? "18px "
                         : "") +
-                      "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 24px",
+                      "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 102px",
                     alignItems: "center",
                     gap: 8,
                     padding: "4px 4px",
@@ -2154,7 +2175,7 @@ export default function BoardCard({
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      gap: 6,
+                      gap: 4,
                       justifySelf: "center",
                       width: "100%",
                     }}
@@ -2163,6 +2184,66 @@ export default function BoardCard({
                       booking={b}
                       entries={moneyByBooking.get(b.id) ?? []}
                     />
+                    {canConfirm &&
+                      a.status !== "COMPLETED" &&
+                      a.status !== "CANCELED" &&
+                      a.status !== "VERIFYING" &&
+                      !isPastTour && (
+                        <Flex
+                          className="board-bk-actions"
+                          vertical
+                          gap={4}
+                          align="center"
+                          style={{ width: 70 }}
+                        >
+                          {onCreateNewBus && (
+                            <Tooltip title="Create a new bus for this booking (named after its tour)">
+                              <Button
+                                className="board-bk-action-btn"
+                                size="small"
+                                icon={<PlusOutlined />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onCreateNewBus(b.id);
+                                }}
+                                style={{
+                                  width: 70,
+                                  height: 22,
+                                  padding: "0 4px",
+                                  fontSize: 10,
+                                  borderRadius: 6,
+                                  whiteSpace: "nowrap",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                New bus
+                              </Button>
+                            </Tooltip>
+                          )}
+                          {getMoveTargets && (
+                            <Button
+                              className="board-bk-action-btn"
+                              size="small"
+                              icon={<PlusOutlined />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMoveTargetBookingId(b.id);
+                              }}
+                              style={{
+                                width: 70,
+                                height: 22,
+                                padding: "0 4px",
+                                fontSize: 10,
+                                borderRadius: 6,
+                                whiteSpace: "nowrap",
+                                justifyContent: "center",
+                              }}
+                            >
+                              Add to
+                            </Button>
+                          )}
+                        </Flex>
+                      )}
                   </span>
                 </div>
               </List.Item>
@@ -2481,6 +2562,113 @@ export default function BoardCard({
           Booking details locked — report submitted for verification
         </Button>
       )}
+
+      <Modal
+        open={moveTargetBookingId != null}
+        onCancel={() => setMoveTargetBookingId(null)}
+        footer={null}
+        title="Move booking to another bus"
+        width={460}
+        style={{ maxWidth: "calc(100vw - 24px)" }}
+        styles={{ body: { maxHeight: "70vh", overflowY: "auto" } }}
+        destroyOnClose
+      >
+        {(() => {
+          const booking = (a.bookings ?? []).find(
+            (x) => x.id === moveTargetBookingId,
+          );
+          if (!booking) return null;
+          const targets = getMoveTargets ? getMoveTargets(booking, a) : [];
+          return (
+            <Flex vertical gap={12}>
+              <div
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  background: "var(--ant-color-fill-tertiary)",
+                  border: "1px solid var(--ant-color-border-secondary)",
+                }}
+              >
+                <Text strong>{booking.bookingRef}</Text> ·{" "}
+                {booking.customerName ?? "No name"}
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--ant-color-text-secondary)",
+                    marginTop: 2,
+                  }}
+                >
+                  {booking.totalPax ?? 0} pax
+                  {booking.departureTime
+                    ? ` · Departure ${booking.departureTime}`
+                    : ""}
+                </div>
+              </div>
+              {targets.length === 0 ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="No matching bus available"
+                  description="No other bus has the same tour, same departure time, and enough free seats."
+                />
+              ) : (
+                <Flex vertical gap={8}>
+                  {targets.map((target) => (
+                    <Button
+                      key={target.id}
+                      block
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMoveTargetBookingId(null);
+                        onMoveBooking(booking.id, target.id);
+                      }}
+                      style={{
+                        height: "auto",
+                        padding: "10px 12px",
+                        textAlign: "left",
+                        whiteSpace: "normal",
+                        borderColor: "var(--ant-color-border)",
+                      }}
+                    >
+                      <Flex
+                        justify="space-between"
+                        align="center"
+                        gap={8}
+                        wrap
+                      >
+                        <Text strong style={{ fontSize: 14 }}>
+                          {target.code}
+                        </Text>
+                        <Tag color="green" style={{ margin: 0 }}>
+                          {target.freeSeats} seats free
+                        </Tag>
+                      </Flex>
+                      <Flex
+                        gap={6}
+                        wrap
+                        align="center"
+                        style={{
+                          fontSize: 12,
+                          color: "var(--ant-color-text-secondary)",
+                          marginTop: 4,
+                        }}
+                      >
+                        <span>Same tour</span>
+                        {target.departureTime && (
+                          <Tag style={{ margin: 0 }}>
+                            {target.departureTime}
+                          </Tag>
+                        )}
+                        <span>· enough seats for {booking.totalPax ?? 0} pax</span>
+                      </Flex>
+                    </Button>
+                  ))}
+                </Flex>
+              )}
+            </Flex>
+          );
+        })()}
+      </Modal>
     </Card>
   );
 }

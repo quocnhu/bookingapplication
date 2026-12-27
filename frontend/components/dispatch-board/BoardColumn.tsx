@@ -2,7 +2,13 @@
 
 import { Col, Empty, Tag, theme as antdTheme } from "antd";
 import type { Dayjs } from "dayjs";
-import type { BoardCrew, BoardItem, TourMeta } from "./types";
+import type {
+  BoardCrew,
+  BoardItem,
+  BookingItem,
+  MoveTargetOption,
+  TourMeta,
+} from "./types";
 import BoardCard from "./BoardCard";
 
 const BUCKETS: Array<{
@@ -40,6 +46,11 @@ function renderItems(props: {
     toAssignmentId: string,
     beforeBookingId?: string | null,
   ) => void;
+  onCreateNewBus?: (bookingId: string) => void;
+  getMoveTargets?: (
+    booking: BookingItem,
+    source: BoardItem,
+  ) => MoveTargetOption[];
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -82,6 +93,8 @@ function renderItems(props: {
       onDispatch={props.onDispatch}
       onRecall={props.onRecall}
       onMoveBooking={props.onMoveBooking}
+      onCreateNewBus={props.onCreateNewBus}
+      getMoveTargets={props.getMoveTargets}
       onTemplate={props.onTemplate}
       onVerify={props.onVerify}
       onReject={props.onReject}
@@ -173,6 +186,8 @@ export default function BoardColumn({
   onDispatch,
   onRecall,
   onMoveBooking,
+  onCreateNewBus,
+  getMoveTargets,
   onTemplate,
   onVerify,
   onReject,
@@ -209,6 +224,11 @@ export default function BoardColumn({
     toAssignmentId: string,
     beforeBookingId?: string | null,
   ) => void;
+  onCreateNewBus?: (bookingId: string) => void;
+  getMoveTargets?: (
+    booking: BookingItem,
+    source: BoardItem,
+  ) => MoveTargetOption[];
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -284,6 +304,8 @@ export default function BoardColumn({
           onDispatch,
           onRecall,
           onMoveBooking,
+          onCreateNewBus,
+          getMoveTargets,
           onTemplate,
           onVerify,
           onReject,

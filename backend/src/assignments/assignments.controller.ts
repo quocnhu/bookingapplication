@@ -22,6 +22,7 @@ import { CreateSettlementDto } from '@/accounting/dto/accounting.dto';
 import {
   AssignBookingsDto,
   ConfirmPartnerHandoffDto,
+  CreateBusFromBookingDto,
   CreateAssignmentDto,
   FinalizeAssignmentDto,
   MoveBookingDto,
@@ -336,6 +337,16 @@ export class AssignmentsController {
       dto.toAssignmentId,
       actor,
     );
+  }
+
+  /** Manually split one booking out of its current bus into a new bus. */
+  @Post('from-booking')
+  @Permissions('assignment.update')
+  createBusFromBooking(
+    @Body() dto: CreateBusFromBookingDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.assignmentsService.createBusFromBooking(dto.bookingId, actor);
   }
 
   @Post(':id/bookings')

@@ -1974,6 +1974,9 @@
       "requiresGuide": false,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/0a1edc42-e980-4e71-a806-604fca226f0e/gallery/000-commons-tan-son-nhat-international-airport-level-3-concourse.webp",
       "slug": "private-airport-transfer-service-ho-chi-minh-city",
+      "aliases": [
+        "私人机场接送服务 - 胡志明市"
+      ],
       "adultPrice": 416000,
       "childPrice": 0,
       "infantPrice": 0,

@@ -12,6 +12,11 @@ import { AuditService } from '@/audit/audit.service';
 import { rootFromProfile, sortByRootDistance } from '@/geo/distance';
 import { DispatchPolicyService } from '@/dispatch-policy/dispatch-policy.service';
 import { assertCrewAvailableForDates } from '@/common/utils/crew-availability.util';
+import {
+  assignmentDeparturePeriod,
+  departurePeriod,
+  matchesDepartureSlot,
+} from '@/common/utils/departure-time.util';
 
 /** A trip (bus) carrying at most 12 passengers — per bookingflow.md step 3. */
 const BUS_MAX_PAX = 12;
@@ -137,6 +142,9 @@ export class AssignmentBoardService {
     ) {
       return { error: 'TOUR_TYPE_MISMATCH' };
     }
+    if (!matchesDepartureSlot(booking.departureTime, target.bookings)) {
+      return { error: 'DEPARTURE_TIME_MISMATCH' };
+    }
     if (!this.canFit(target, booking.totalPax ?? 0)) {
       return { error: 'TARGET_FULL' };
     }
@@ -212,14 +220,8 @@ export class AssignmentBoardService {
       orderBy: [{ createdAt: 'asc' }],
     });
 
-    const requestedSlot = (booking.departureTime ?? '').trim() || null;
-    const sameSlot = (a: (typeof candidates)[number]) => {
-      if (!requestedSlot) return true;
-      const slots = (a.bookings ?? [])
-        .map((b) => (b.departureTime ?? '').trim())
-        .filter(Boolean);
-      return slots.length === 0 || slots.includes(requestedSlot);
-    };
+    const sameSlot = (a: (typeof candidates)[number]) =>
+      matchesDepartureSlot(booking.departureTime, a.bookings);
 
     let regionalBus =
       candidates.find(
@@ -248,9 +250,17 @@ export class AssignmentBoardService {
           code: { startsWith: codePrefix },
           startDate: { gte: range.start, lte: range.end },
         },
-        select: { code: true },
+        select: {
+          code: true,
+          bookings: { select: { departureTime: true } },
+        },
       });
-      const numbers = existing
+      // Region buses also restart numbering 1..x for morning and afternoon.
+      const requestedPeriod = departurePeriod(booking.departureTime);
+      const samePeriod = existing.filter(
+        (a) => assignmentDeparturePeriod(a.bookings) === requestedPeriod,
+      );
+      const numbers = samePeriod
         .map((row) => {
           const match = new RegExp(
             `^${label} Bus\\s*-\\s*(\\d+)`,

@@ -832,6 +832,12 @@ export default function BookingsPage() {
     }
   };
 
+  const normalizeSlot = (value: any) => {
+    const raw = String(value ?? "").trim();
+    const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(raw);
+    return match ? `${match[1].padStart(2, "0")}:${match[2]}` : raw;
+  };
+
   const openLink = async (assignment: any) => {
     setLinkAssignment(assignment);
     setLinkSelected([]);
@@ -840,10 +846,54 @@ export default function BookingsPage() {
       const r = await api.get("/bookings", {
         params: { limit: 100, status: "PENDING" },
       });
+      const busSlot =
+        (assignment.bookings ?? [])
+          .map((b: any) => normalizeSlot(b.departureTime))
+          .find(Boolean) ?? null;
+      const busDate = assignment.startDate
+        ? String(assignment.startDate).slice(0, 10)
+        : null;
+      const busTour =
+        assignment.tourName ??
+        assignment.bookings?.[0]?.tourName ??
+        null;
+      const busType =
+        assignment.tourType ??
+        assignment.bookings?.[0]?.tourType ??
+        null;
       setUnassignedBookings(
-        (r.data.items ?? []).filter(
-          (booking: any) => !(booking.childBookings?.length > 0),
-        ),
+        (r.data.items ?? []).filter((booking: any) => {
+          if (booking.childBookings?.length > 0) return false;
+          if (
+            busTour &&
+            booking.tourName &&
+            booking.tourName !== busTour
+          ) {
+            return false;
+          }
+          if (
+            busType &&
+            booking.tourType &&
+            booking.tourType !== busType
+          ) {
+            return false;
+          }
+          if (
+            busDate &&
+            booking.startingDate &&
+            String(booking.startingDate).slice(0, 10) !== busDate
+          ) {
+            return false;
+          }
+          if (
+            busSlot &&
+            booking.departureTime &&
+            normalizeSlot(booking.departureTime) !== busSlot
+          ) {
+            return false;
+          }
+          return true;
+        }),
       );
     } catch (e) {
       message.error(getErrorMessage(e));
@@ -854,10 +904,19 @@ export default function BookingsPage() {
     if (!linkAssignment || linkSelected.length === 0) return;
     setSavingLink(true);
     try {
-      await api.post(`/assignments/${linkAssignment.id}/bookings`, { bookingIds: linkSelected });
-      message.success("Bookings assigned");
+      const { data } = await api.post(
+        `/assignments/${linkAssignment.id}/bookings`,
+        { bookingIds: linkSelected },
+      );
+      const overflow = Number(data?.overflowCount ?? 0);
+      message.success(
+        overflow > 0
+          ? `Assigned ${data?.assignedCount ?? 0} booking(s); ${overflow} overflow booking(s) will go to another matching bus`
+          : "Bookings assigned",
+      );
       setLinkOpen(false);
       loadAssignments();
+      loadBookings();
     } catch (e) {
       message.error(getErrorMessage(e));
     } finally {
@@ -1184,6 +1243,7 @@ export default function BookingsPage() {
           assignmentStatus: a.status,
           startDate: a.startDate,
           endDate: a.endDate,
+          departureTime: null,
           vehiclePlate: a.vehicle?.plateNumber ?? "—",
           guideName: a.guide?.name ?? "—",
           guideType: a.guide?.guideProfile?.type ?? null,
@@ -1212,6 +1272,7 @@ export default function BookingsPage() {
             assignmentStatus: a.status,
             startDate: a.startDate,
             endDate: a.endDate,
+            departureTime: b.departureTime ?? null,
             vehiclePlate: a.vehicle?.plateNumber ?? "—",
             guideName: a.guide?.name ?? "—",
             guideType: a.guide?.guideProfile?.type ?? null,
@@ -1266,6 +1327,22 @@ export default function BookingsPage() {
       ),
       filters: Array.from(new Set(assignmentRows.map((r: any) => r.startDate).filter(Boolean))).sort().map((d: any) => ({ text: new Date(d).toLocaleDateString(), value: d })),
       onFilter: (v: any, r: any) => r.startDate === v,
+    },
+    {
+      title: "Departure",
+      dataIndex: "departureTime",
+      key: "departureTime",
+      width: 100,
+      render: (v: string | null) =>
+        v ? (
+          <Tag color="geekblue" style={{ margin: 0, fontSize: 11 }}>
+            {formatDepartureTime(v)}
+          </Tag>
+        ) : (
+          <Typography.Text type="secondary">—</Typography.Text>
+        ),
+      filters: Array.from(new Set(assignmentRows.map((r: any) => r.departureTime).filter(Boolean))).sort().map((t: any) => ({ text: formatDepartureTime(t), value: t })),
+      onFilter: (v: any, r: any) => r.departureTime === v,
     },
     {
       title: "Tour",
@@ -2075,6 +2152,11 @@ extra={
         onClose={() => setLinkOpen(false)}
         size={480}
       >
+        <Typography.Paragraph type="secondary" style={{ marginTop: 0, fontSize: 12 }}>
+          Shows unassigned bookings with the same tour, date, tour type and
+          departure time as this bus. Max 12 pax per bus — overflow bookings
+          are automatically placed on another matching bus.
+        </Typography.Paragraph>
         <Select
           mode="multiple"
           style={{ width: "100%" }}
@@ -2083,7 +2165,7 @@ extra={
           onChange={setLinkSelected}
           options={unassignedBookings.map((b) => ({
             value: b.id,
-            label: `${b.bookingRef} — ${b.customerName ?? "no name"}`,
+            label: `${b.bookingRef} — ${b.customerName ?? "no name"} · ${b.departureTime ? formatDepartureTime(b.departureTime) : "no departure time"} · ${b.totalPax ?? 0} pax`,
           }))}
         />
         <Button

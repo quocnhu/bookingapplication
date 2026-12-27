@@ -136,6 +136,7 @@ export class ToursService {
       privatePaxPrices,
       categoryIds,
       primaryCategoryId,
+      aliases,
       ...rest
     } = dto;
     const normalizedPrivatePaxPrices =
@@ -151,6 +152,9 @@ export class ToursService {
     const tour = await this.prisma.tour.create({
       data: {
         ...rest,
+        ...(aliases !== undefined
+          ? { aliases: this.normalizeAliases(aliases) }
+          : {}),
         ...this.resolveFreeCancellation(dto),
         durationDays: durationDays ?? dto.durationDays,
         departureTimes: this.normalizeDepartureTimes(dto.departureTimes),
@@ -209,6 +213,13 @@ export class ToursService {
       code = `${base}-${i++}`;
     }
     return code;
+  }
+
+  private normalizeAliases(aliases?: string[]): string[] {
+    if (!aliases) return [];
+    return Array.from(
+      new Set(aliases.map((alias) => String(alias ?? '').trim()).filter(Boolean)),
+    );
   }
 
   private normalizeDepartureTimes(times?: string[]): string[] | undefined {
@@ -367,6 +378,7 @@ export class ToursService {
       privatePaxPrices,
       categoryIds,
       primaryCategoryId,
+      aliases,
       ...rest
     } = dto;
     const normalizedPrivatePaxPrices =
@@ -403,6 +415,9 @@ export class ToursService {
         where: { id },
         data: {
           ...rest,
+          ...(aliases !== undefined
+            ? { aliases: this.normalizeAliases(aliases) }
+            : {}),
           ...this.resolveFreeCancellation(dto),
           durationDays: durationDays ?? dto.durationDays,
           departureTimes: this.normalizeDepartureTimes(dto.departureTimes),

@@ -56,6 +56,11 @@ import {
 } from '@/common/utils/unpaid-booking.util';
 import { assertCrewAvailableForDates } from '@/common/utils/crew-availability.util';
 import {
+  assignmentDeparturePeriod,
+  departurePeriod,
+  normalizeDepartureTime,
+} from '@/common/utils/departure-time.util';
+import {
   buildEmailUpdateData,
   EmailFields,
   hasBookingChanges,
@@ -477,18 +482,24 @@ export class BookingService {
     if (!target) return null;
 
     const tours = await this.prisma.tour.findMany({
-      select: { id: true, name: true, type: true },
+      select: { id: true, name: true, type: true, aliases: true },
     });
 
     let best: { id: string; name: string; type: TourType } | null = null;
     let bestScore = 0;
     for (const tour of tours) {
-      const norm = normalizeTourName(tour.name);
-      if (!norm) continue;
-      let score = tokenOverlap(norm, target);
-      if (norm === target) score = 1;
-      else if (norm.includes(target) || target.includes(norm))
-        score = Math.max(score, 0.85);
+      // Match both the canonical name and any admin-provided translated /
+      // alternative OTA product names (e.g. Chinese Viator localization).
+      let score = 0;
+      for (const candidateName of [tour.name, ...(tour.aliases ?? [])]) {
+        const norm = normalizeTourName(candidateName);
+        if (!norm) continue;
+        let candidateScore = tokenOverlap(norm, target);
+        if (norm === target) candidateScore = 1;
+        else if (norm.includes(target) || target.includes(norm))
+          candidateScore = Math.max(candidateScore, 0.85);
+        score = Math.max(score, candidateScore);
+      }
       if (tourType && tour.type === tourType) score += 0.05;
       if (score > bestScore) {
         bestScore = score;
@@ -1527,9 +1538,16 @@ export class BookingService {
         code: { startsWith: 'Priv Bus -' },
         startDate: { gte: dayStart, lt: dayEnd },
       },
-      select: { code: true },
+      select: {
+        code: true,
+        bookings: { select: { departureTime: true } },
+      },
     });
-    const numbers = existing
+    const requestedPeriod = departurePeriod(parent.departureTime);
+    const samePeriod = existing.filter(
+      (a) => assignmentDeparturePeriod(a.bookings) === requestedPeriod,
+    );
+    const numbers = samePeriod
       .map((row) => parseInt((row.code ?? '').split('-')[1]?.trim() ?? '0', 10))
       .filter((value) => !Number.isNaN(value));
     let nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
@@ -1697,6 +1715,55 @@ export class BookingService {
       beforeData: before,
       afterData: booking,
     });
+
+    // Changing the departure slot on a booked trip must move the passenger to
+    // a bus matching the new time: detach it from the old bus and let the
+    // normal auto-assign queue find/create a matching bus (with the same
+    // tour/date/type/departure time and 12-pax split logic).
+    const slotChanged =
+      dto.departureTime !== undefined &&
+      normalizeDepartureTime(before.departureTime) !==
+        normalizeDepartureTime(booking.departureTime);
+    const tourChanged =
+      (dto.tourId !== undefined && dto.tourId !== before.tourId) ||
+      (dto.tourType !== undefined && dto.tourType !== before.tourType);
+    if (
+      (slotChanged || tourChanged) &&
+      before.assignmentId &&
+      booking.status !== BookingStatus.CANCELED
+    ) {
+      const oldAssignmentId = before.assignmentId;
+      await this.board.unassign(id);
+      await this.prisma.booking.update({
+        where: { id },
+        data: { status: BookingStatus.PENDING },
+      });
+      await this.board.cleanupAssignmentIfEmpty(oldAssignmentId);
+      const fresh = await this.prisma.booking.findUnique({ where: { id } });
+      if (fresh) {
+        await this.auditService.log({
+          entityType: 'Booking',
+          entityId: id,
+          action: slotChanged
+            ? 'REASSIGN_DEPARTURE_TIME'
+            : 'REASSIGN_TOUR',
+          beforeData: {
+            departureTime: before.departureTime,
+            tourId: before.tourId,
+            assignmentId: oldAssignmentId,
+          },
+          afterData: {
+            departureTime: fresh.departureTime,
+            tourId: fresh.tourId,
+            assignmentId: null,
+          },
+          changedBy: actor?.id,
+        });
+        await this.postWrite(fresh);
+        return fresh;
+      }
+    }
+
     await this.postWrite(booking);
     return booking;
   }

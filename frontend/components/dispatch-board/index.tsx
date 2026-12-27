@@ -32,6 +32,7 @@ import {
   GlobalOutlined,
   LoadingOutlined,
   MailOutlined,
+  PlusOutlined,
   SendOutlined,
   ThunderboltOutlined,
   ScheduleOutlined,
@@ -47,10 +48,17 @@ dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
 import { api, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
-import type { BoardCrew, BoardItem } from "./types";
+import { hcmDateKey } from "@/lib/hcm-date";
+import type {
+  BoardCrew,
+  BoardItem,
+  BookingItem,
+  MoveTargetOption,
+} from "./types";
 import { TYPE_META, sortByDate, timeSlotColor } from "./types";
 import AssignmentListDrawer from "./AssignmentListDrawer";
 import BoardColumn from "./BoardColumn";
+import { getDraggingBookingId } from "./BoardCard";
 import BookingAdditionsModal from "./BookingAdditionsModal";
 import ConfirmFinishedModal from "./ConfirmFinishedModal";
 import CrewAvailabilityDrawer from "./CrewAvailabilityDrawer";
@@ -65,6 +73,13 @@ import { useSocket } from "@/lib/use-socket";
 
 const { Text } = Typography;
 const GENERAL_REGION_KEY = "__general__";
+
+/** Normalize "7:30" / "07:30" / "07:30:00" to "07:30" for slot checks. */
+function normalizeSlot(value?: string | null): string {
+  const raw = String(value ?? "").trim();
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(raw);
+  return match ? `${match[1].padStart(2, "0")}:${match[2]}` : raw;
+}
 const TOUR_FILTER_PALETTE = [
   "#1677ff",
   "#fa8c16",
@@ -771,10 +786,44 @@ export default function DispatchBoard({
       return;
     }
 
+    // They are not the same tour — cannot put them in the same bus.
+    const sourceTourName = source.tourName ?? booking?.tourName;
+    const targetTourName =
+      target.tourName ?? target.bookings?.[0]?.tourName ?? null;
+    if (
+      sourceTourName &&
+      targetTourName &&
+      sourceTourName !== targetTourName
+    ) {
+      message.error(
+        `They are not the same tour — you cannot put them in the same bus. (${sourceTourName} ≠ ${targetTourName})`,
+      );
+      loadBoard(true);
+      return;
+    }
     // Check if booking's tour matches target assignment's tour
     if (booking?.tourType && target.tourType && booking.tourType !== target.tourType) {
       message.error(
-        `Cannot move booking to a bus with a different tour. Booking tour: ${booking.tourType}, Target bus tour: ${target.tourType}`,
+        `They are not the same tour — you cannot put them in the same bus. (${booking.tourType} ≠ ${target.tourType})`,
+      );
+      loadBoard(true);
+      return;
+    }
+
+    // A bus only accepts bookings with the same departure time slot.
+    const bookingSlot = normalizeSlot(booking?.departureTime);
+    const targetSlots = new Set(
+      (target.bookings ?? [])
+        .map((b: any) => normalizeSlot(b.departureTime))
+        .filter(Boolean),
+    );
+    if (
+      bookingSlot &&
+      targetSlots.size > 0 &&
+      !targetSlots.has(bookingSlot)
+    ) {
+      message.error(
+        `Cannot move booking to a bus with a different departure time (${bookingSlot} → ${[...targetSlots].join(", ")}).`,
       );
       loadBoard(true);
       return;
@@ -833,6 +882,96 @@ export default function DispatchBoard({
       // board reflects what is actually stored instead of looking unchanged.
       loadBoard(true);
       onChanged?.();
+    }
+  };
+
+  /**
+   * Buses that can accept this booking: same tour, date, tour type, departure
+   * time, open for changes, and enough free seats for the booking's pax.
+   */
+  const getMoveTargets = (
+    booking: BookingItem,
+    source: BoardItem,
+  ): MoveTargetOption[] => {
+    const sourceTour = source.tourName ?? booking.tourName ?? null;
+    const sourceType = source.tourType ?? booking.tourType ?? null;
+    const sourceDay = source.startDate ? hcmDateKey(source.startDate) : null;
+    const bookingSlot = normalizeSlot(booking.departureTime);
+    const bookingPax = Number(booking.totalPax ?? 0);
+    return boardData
+      .filter((target) => {
+        if (target.id === source.id) return false;
+        if (target.status !== "PENDING" && target.status !== "DISPATCHED") {
+          return false;
+        }
+        const targetTour =
+          target.tourName ?? target.bookings?.[0]?.tourName ?? null;
+        if (sourceTour && targetTour && targetTour !== sourceTour) return false;
+        const targetType =
+          target.tourType ?? target.bookings?.[0]?.tourType ?? null;
+        if (sourceType && targetType && targetType !== sourceType) return false;
+        if (
+          sourceDay &&
+          target.startDate &&
+          hcmDateKey(target.startDate) !== sourceDay
+        ) {
+          return false;
+        }
+        const slots = new Set(
+          (target.bookings ?? [])
+            .map((x) => normalizeSlot(x.departureTime))
+            .filter(Boolean),
+        );
+        if (slots.size > 1) return false;
+        if (slots.size === 1) {
+          if (!bookingSlot || !slots.has(bookingSlot)) return false;
+        }
+        const cap = Math.min(Number(target.vehicle?.capacity ?? 12) || 12, 12);
+        const used = (target.bookings ?? []).reduce(
+          (sum, x) => sum + (x.totalPax ?? 0),
+          0,
+        );
+        return cap - used >= bookingPax;
+      })
+      .map((target) => {
+        const cap = Math.min(Number(target.vehicle?.capacity ?? 12) || 12, 12);
+        const used = (target.bookings ?? []).reduce(
+          (sum, x) => sum + (x.totalPax ?? 0),
+          0,
+        );
+        const slot =
+          (target.bookings ?? [])
+            .map((x) => normalizeSlot(x.departureTime))
+            .find(Boolean) ?? null;
+        return {
+          id: target.id,
+          code: target.code ?? target.id,
+          departureTime: slot,
+          freeSeats: cap - used,
+        };
+      });
+  };
+
+  /** Manually split one booking out of its current bus into a new bus. */
+  const splitBookingToNewBus = async (bookingId: string) => {
+    if (!bookingId || !canUpdateAssignment) return;
+    message.loading({ content: "Creating new bus…", key: "split-bus" });
+    try {
+      const { data } = await api.post("/assignments/from-booking", {
+        bookingId,
+      });
+      message.success({
+        content: `Created new bus ${data?.code ?? ""} for ${data?.tourName ?? "this booking"}`,
+        key: "split-bus",
+      });
+      loadBoard(true);
+      onChanged?.();
+    } catch (e) {
+      message.error({
+        content: getErrorMessage(e, "Could not create a new bus"),
+        key: "split-bus",
+      });
+      loadBoard(true);
     }
   };
 
@@ -1387,6 +1526,8 @@ export default function DispatchBoard({
     onDispatch: dispatchAssignment,
     onRecall,
     onMoveBooking: moveBooking,
+    onCreateNewBus: canUpdateAssignment ? splitBookingToNewBus : undefined,
+    getMoveTargets: canUpdateAssignment ? getMoveTargets : undefined,
     onVerify: openVerify,
     onReject: openReject,
     onAdditions: setAdditionsTarget,
@@ -1637,15 +1778,6 @@ export default function DispatchBoard({
                   >
                     Assignment list
                   </Button>
-                  {canManageRegions && (
-                    <Button
-                      icon={<GlobalOutlined />}
-                      onClick={() => setRegionsOpen(true)}
-                      style={{ borderRadius: 10 }}
-                    >
-                      Regions
-                    </Button>
-                  )}
                   <Button
                     icon={<TeamOutlined />}
                     onClick={() => setCrewAvailOpen(true)}
@@ -2018,6 +2150,38 @@ export default function DispatchBoard({
               </Card>
             );
           })}
+
+          {canUpdateAssignment && (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const bookingId =
+                  getDraggingBookingId() ||
+                  e.dataTransfer.getData("text/plain");
+                if (!bookingId) {
+                  message.error("Could not read the dragged booking — try again");
+                  return;
+                }
+                void splitBookingToNewBus(bookingId);
+              }}
+              style={{
+                marginTop: 16,
+                padding: "14px 18px",
+                borderRadius: 14,
+                border: `2px dashed ${token.colorPrimary}66`,
+                background: `${token.colorPrimary}0a`,
+                textAlign: "center",
+                color: token.colorTextSecondary,
+              }}
+            >
+              <PlusOutlined style={{ marginRight: 6 }} />
+              Drop a booking here to create a new bus named after its tour
+            </div>
+          )}
 
           <Alert
             className="dispatch-board-summary"

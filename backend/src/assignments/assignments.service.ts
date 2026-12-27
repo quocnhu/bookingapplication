@@ -48,10 +48,18 @@ import {
   Prisma,
   RoleType,
   TourReportSource,
+  TourType,
   TransportRequestStatus,
 } from '@prisma/client';
 import { AuthenticatedUser } from '@/common/interfaces/authenticated-user.interface';
 import { AssignmentBoardService } from '@/queues/assignment-board.service';
+import { AssignmentQueue } from '@/queues/assignment.queue';
+import {
+  assignmentDeparturePeriod,
+  departurePeriod,
+  departureSlots,
+  normalizeDepartureTime,
+} from '@/common/utils/departure-time.util';
 import { NotificationService } from '@/notifications/notification.service';
 import { NotificationsGateway } from '@/notifications/notifications.gateway';
 import { STORAGE } from '@/storage';
@@ -122,6 +130,7 @@ export class AssignmentsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly board: AssignmentBoardService,
+    private readonly assignmentQueue: AssignmentQueue,
     private readonly notificationService: NotificationService,
     private readonly gateway: NotificationsGateway,
     @Inject(STORAGE) private readonly storage: FileStorage,
@@ -2560,15 +2569,27 @@ export class AssignmentsService {
         assignment.status,
       );
     }
-    const bookingsToAssign = await this.prisma.booking.findMany({
+    const rawBookings = await this.prisma.booking.findMany({
       where: { id: { in: dto.bookingIds } },
       select: {
         id: true,
         assignmentId: true,
         startingDate: true,
+        departureTime: true,
+        totalPax: true,
+        tourType: true,
         tour: { select: { durationDays: true, name: true } },
       },
     });
+    const byId = new Map(rawBookings.map((b) => [b.id, b]));
+    const missingId = dto.bookingIds.find((bookingId) => !byId.has(bookingId));
+    if (missingId) {
+      throw new NotFoundException(`Booking ${missingId} not found`);
+    }
+    // Preserve the order the operator selected them in.
+    const bookingsToAssign = dto.bookingIds
+      .map((bookingId) => byId.get(bookingId))
+      .filter((b): b is (typeof rawBookings)[number] => Boolean(b));
     const busy = bookingsToAssign.find(
       (b) => b.assignmentId && b.assignmentId !== id,
     );
@@ -2606,28 +2627,106 @@ export class AssignmentsService {
       );
     }
 
+    // Validate tour type matches the bus (when both are known).
+    const selectedTourTypes = [
+      ...new Set(
+        bookingsToAssign
+          .map((b) => b.tourType)
+          .filter((t): t is NonNullable<typeof t> => !!t),
+      ),
+    ];
+    if (
+      selectedTourTypes.length > 1 ||
+      (selectedTourTypes.length === 1 &&
+        assignment.tourType &&
+        selectedTourTypes[0] !== assignment.tourType)
+    ) {
+      throw new BadRequestException(
+        `Cannot assign bookings with a different tour type than ${assignment.code ?? 'this bus'}.`,
+      );
+    }
+
+    // Departure time: selected bookings must share one normalized slot and it
+    // must match the slot already on the target bus (if the bus has one).
+    const selectedSlots = [
+      ...new Set(
+        bookingsToAssign
+          .map((b) => normalizeDepartureTime(b.departureTime))
+          .filter((s): s is string => !!s),
+      ),
+    ];
+    if (selectedSlots.length > 1) {
+      throw new BadRequestException(
+        `Cannot assign bookings with different departure times to the same bus (${selectedSlots.join(', ')}).`,
+      );
+    }
+    const targetSlots = departureSlots(assignment.bookings ?? []);
+    if (targetSlots.length > 1) {
+      throw new BadRequestException(
+        `Bus ${assignment.code ?? ''} has mixed departure times (${targetSlots.join(', ')}). Fix the bus before assigning more bookings.`,
+      );
+    }
+    const selectedSlot = selectedSlots[0] ?? null;
+    const targetSlot = targetSlots[0] ?? null;
+    if (selectedSlot && targetSlot && selectedSlot !== targetSlot) {
+      throw new BadRequestException(
+        `Departure time mismatch: selected bookings are ${selectedSlot} but bus ${assignment.code ?? ''} is ${targetSlot}.`,
+      );
+    }
+    if (!selectedSlot && targetSlot) {
+      throw new BadRequestException(
+        `Selected booking has no departure time; bus ${assignment.code ?? ''} departs at ${targetSlot}.`,
+      );
+    }
+
+    // Capacity: 12 pax per bus. Bookings that fit go on the selected bus; any
+    // overflow is queued to the normal auto-assign engine, which places it on
+    // another matching bus (same tour/date/type/departure time) or creates one.
+    const busCapacity = Math.min(
+      Number(assignment.vehicle?.capacity ?? 12) || 12,
+      12,
+    );
+    const usedPax = (assignment.bookings ?? []).reduce(
+      (sum: number, b: any) => sum + (b.totalPax ?? 0),
+      0,
+    );
+    let remainingSeats = Math.max(0, busCapacity - usedPax);
+    const fitBookings: typeof bookingsToAssign = [];
+    const overflowBookings: typeof bookingsToAssign = [];
+    for (const booking of bookingsToAssign) {
+      const pax = booking.totalPax ?? 0;
+      if (pax <= remainingSeats) {
+        fitBookings.push(booking);
+        remainingSeats -= pax;
+      } else {
+        overflowBookings.push(booking);
+      }
+    }
+
     const maxSeq = await this.prisma.booking.aggregate({
       where: { assignmentId: id },
       _max: { paxSequence: true },
     });
 
-    await this.prisma.$transaction(
-      bookingsToAssign.map((booking, i) =>
-        this.prisma.booking.update({
-          where: { id: booking.id },
-          data: {
-            assignmentId: id,
-            paxSequence: (maxSeq._max.paxSequence ?? 0) + i + 1,
-            status: BookingStatus.ASSIGNED,
-          },
-        }),
-      ),
-    );
+    if (fitBookings.length > 0) {
+      await this.prisma.$transaction(
+        fitBookings.map((booking, i) =>
+          this.prisma.booking.update({
+            where: { id: booking.id },
+            data: {
+              assignmentId: id,
+              paxSequence: (maxSeq._max.paxSequence ?? 0) + i + 1,
+              status: BookingStatus.ASSIGNED,
+            },
+          }),
+        ),
+      );
+    }
 
     // Sync assignment dates and tour name from bookings
-    if (uniqueStartDates.length === 1) {
+    if (uniqueStartDates.length === 1 && fitBookings.length > 0) {
       const startDate = new Date(uniqueStartDates[0]);
-      const durationDays = bookingsToAssign[0]?.tour?.durationDays ?? 1;
+      const durationDays = fitBookings[0]?.tour?.durationDays ?? 1;
       const endDate = new Date(startDate);
       endDate.setDate(endDate.getDate() + durationDays - 1);
       await this.assertCrewAvailableForDates(
@@ -2648,20 +2747,184 @@ export class AssignmentsService {
       });
     }
 
-    await this.refreshSummary(id);
+    if (fitBookings.length > 0) {
+      await this.refreshSummary(id);
+    }
+
+    for (const overflow of overflowBookings) {
+      await this.assignmentQueue.enqueue(overflow.id);
+    }
 
     await this.auditService.log({
       entityType: 'Assignment',
       entityId: id,
       action: 'ASSIGN_BOOKINGS',
-      afterData: { bookingIds: dto.bookingIds },
+      afterData: {
+        bookingIds: fitBookings.map((b) => b.id),
+        overflowBookingIds: overflowBookings.map((b) => b.id),
+      },
     });
     this.gateway.notifyAll('board:refresh', {
       assignmentId: id,
       action: 'assign_bookings',
     });
-    await this.confirmRegionalBookings(dto.bookingIds);
-    return this.findOne(id);
+    await this.confirmRegionalBookings(fitBookings.map((b) => b.id));
+    const updated = await this.findOne(id);
+    return {
+      ...updated,
+      assignedCount: fitBookings.length,
+      overflowCount: overflowBookings.length,
+    };
+  }
+
+  /**
+   * Manual split: move one booking out of its current bus into a brand-new
+   * bus named after the booking's tour (same date / tour type / departure
+   * time). Used by the Dispatch Board drop zone for phone/manual operations;
+   * the automatic assignment logic is untouched.
+   */
+  async createBusFromBooking(bookingId: string, actor?: AuthenticatedUser) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { tour: true },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.status === BookingStatus.CANCELED) {
+      throw new BadRequestException('Canceled booking cannot be moved to a new bus');
+    }
+    if (!booking.assignmentId) {
+      throw new BadRequestException('Booking is not on a bus yet');
+    }
+    if (booking.parentBookingId) {
+      throw new BadRequestException(
+        'Group child bookings cannot be split into a separate bus',
+      );
+    }
+
+    const source = await this.findOne(booking.assignmentId, actor);
+    this.assertDetailsUnlocked(source, actor);
+    if (source.status === AssignmentStatus.COMPLETED) {
+      throw new BadRequestException('Completed bus cannot be changed');
+    }
+    if (source.status === AssignmentStatus.CANCELED) {
+      throw new BadRequestException('Canceled bus cannot be changed');
+    }
+    if (source.status !== AssignmentStatus.REGIONAL) {
+      await this.assertNotSealed(
+        source.startDate,
+        'create a new bus for a booking',
+        source.status,
+      );
+    }
+
+    const tourName =
+      booking.tour?.name ?? booking.tourName ?? source.tourName ?? null;
+    if (!tourName) {
+      throw new BadRequestException(
+        'Booking has no tour name to create a new bus',
+      );
+    }
+    const tourType =
+      booking.tour?.type ?? booking.tourType ?? source.tourType ?? null;
+    const durationDays =
+      booking.tour?.durationDays ?? source.durationDays ?? 1;
+    const executionMode = booking.tour
+      ? booking.tour.requiresGuide === false
+        ? AssignmentExecutionMode.COMPANY_DRIVER_ONLY
+        : AssignmentExecutionMode.COMPANY_GUIDED
+      : source.executionMode;
+    const startDate = source.startDate;
+    const endDate = new Date(startDate);
+    endDate.setUTCDate(endDate.getUTCDate() + Math.max(1, durationDays - 1));
+
+    const label = tourType === TourType.PRIVATE_TOUR ? 'Priv' : 'Group';
+    const dayStart = new Date(startDate);
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+    const existing = await this.prisma.assignment.findMany({
+      where: {
+        code: { startsWith: `${label} Bus -` },
+        startDate: { gte: dayStart, lt: dayEnd },
+      },
+      select: {
+        code: true,
+        bookings: { select: { departureTime: true } },
+      },
+    });
+    const requestedPeriod = departurePeriod(booking.departureTime);
+    const samePeriod = existing.filter(
+      (a) => assignmentDeparturePeriod(a.bookings) === requestedPeriod,
+    );
+    const numbers = samePeriod
+      .map((a) => parseInt((a.code ?? '').split('-')[1]?.trim() ?? '0', 10))
+      .filter((n) => !Number.isNaN(n));
+    const nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
+
+    const newBus = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.assignment.create({
+        data: {
+          code: `${label} Bus - ${nextNumber}`,
+          startDate,
+          endDate,
+          status: AssignmentStatus.PENDING,
+          origin: AssignmentOrigin.MANUAL,
+          executionMode,
+          tourType,
+          tourName,
+          durationDays,
+          totalPax: booking.totalPax ?? 0,
+          createdWho: actor?.name ?? actor?.email ?? 'Manual split',
+          vehicleId: null,
+          providerId: null,
+        },
+      });
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          assignmentId: created.id,
+          paxSequence: 1,
+          status: BookingStatus.ASSIGNED,
+          movedFromBusId: source.id,
+          movedFromBusCode: source.code ?? null,
+        },
+      });
+      return created;
+    });
+
+    await this.board.refreshSummaryForAssignment(source.id);
+    await this.board.geoSort(source.id);
+    await this.board.cleanupAssignmentIfEmpty(source.id);
+    await this.board.refreshSummaryForAssignment(newBus.id);
+    await this.board.geoSort(newBus.id);
+    await this.confirmRegionalBookings([booking.id]);
+
+    await this.auditService.log({
+      entityType: 'Assignment',
+      entityId: newBus.id,
+      action: 'SPLIT_BOOKING_NEW_BUS',
+      beforeData: {
+        bookingId: booking.id,
+        assignmentId: source.id,
+        code: source.code,
+      },
+      afterData: {
+        bookingId: booking.id,
+        assignmentId: newBus.id,
+        code: newBus.code,
+        tourName,
+      },
+      changedBy: actor?.id,
+    });
+    this.gateway.notifyAll('board:refresh', {
+      assignmentId: newBus.id,
+      action: 'split_new_bus',
+    });
+    this.gateway.notifyAll('board:refresh', {
+      assignmentId: source.id,
+      action: 'split_move_out',
+    });
+    return this.findOne(newBus.id);
   }
 
   async removeBooking(
@@ -2754,16 +3017,17 @@ export class AssignmentsService {
     // Validate that the booking's tour matches the target assignment's tour
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      select: { tour: { select: { name: true } } },
+      select: { tourName: true, tour: { select: { name: true } } },
     });
+    const bookingTourName = booking?.tour?.name ?? booking?.tourName;
 
     if (
-      booking?.tour?.name &&
+      bookingTourName &&
       toAssignment?.tourName &&
-      booking.tour.name !== toAssignment.tourName
+      bookingTourName !== toAssignment.tourName
     ) {
       throw new BadRequestException(
-        `Cannot move booking to a bus with a different tour. Booking tour: ${booking.tour.name}, Target bus tour: ${toAssignment.tourName}`,
+        `They are not the same tour — you cannot put them in the same bus. Booking tour: ${bookingTourName}, Target bus tour: ${toAssignment.tourName}`,
       );
     }
 
@@ -2772,7 +3036,21 @@ export class AssignmentsService {
       bookingId,
       toAssignmentId,
     );
-    if (result.error) throw new BadRequestException(result.error);
+    if (result.error) {
+      const messages: Record<string, string> = {
+        TOUR_TYPE_MISMATCH:
+          'Cannot move booking to a bus with a different tour type.',
+        DEPARTURE_TIME_MISMATCH:
+          'Cannot move booking to a bus with a different departure time.',
+        TARGET_FULL: 'Target bus is full (12/12).',
+        TARGET_NOT_OPEN: 'Target bus is not open for changes.',
+        TARGET_NOT_FOUND: 'Target bus not found.',
+        BOOKING_NOT_IN_SOURCE: 'Booking is no longer on the source bus.',
+      };
+      throw new BadRequestException(
+        messages[result.error] ?? result.error,
+      );
+    }
     // Record the origin as evidence: the bus this passenger was moved out of →
     // keep it coloured/tagged on the board. The source bus may be auto-deleted
     // when its last passenger leaves, so always keep its code as text as well.

@@ -63,6 +63,12 @@ export class CreateTourDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  aliases?: string[];
+
+  @IsOptional()
+  @IsArray()
   @ArrayMaxSize(12)
   @IsMilitaryTime({ each: true })
   departureTimes?: string[];
@@ -218,6 +224,12 @@ export class UpdateTourDto {
   @IsOptional()
   @IsBoolean()
   isHighlight?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  aliases?: string[];
 
   @IsOptional()
   @IsArray()

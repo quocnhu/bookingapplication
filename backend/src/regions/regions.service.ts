@@ -10,6 +10,7 @@ import {
   CreateRegionDto,
   UpdateRegionDto,
 } from './dto/region.dto';
+import { assignmentDeparturePeriod } from '@/common/utils/departure-time.util';
 
 @Injectable()
 export class RegionsService {
@@ -150,7 +151,11 @@ export class RegionsService {
         status: 'REGIONAL',
         tourName: { in: names },
       },
-      include: { bookings: { select: { id: true, status: true } } },
+      include: {
+        bookings: {
+          select: { id: true, status: true, departureTime: true },
+        },
+      },
       orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
     if (assignments.length === 0) return { merged: 0 };
@@ -160,24 +165,37 @@ export class RegionsService {
       return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`;
     };
 
-    // Continue Group Bus numbering per HCM day from existing normal buses.
+    // Continue Group Bus numbering per HCM day + departure period (morning /
+    // afternoon) from existing normal buses.
     const existingGroup = await this.prisma.assignment.findMany({
       where: { code: { startsWith: 'Group Bus -' } },
-      select: { code: true, startDate: true },
+      select: {
+        code: true,
+        startDate: true,
+        bookings: { select: { departureTime: true } },
+      },
     });
-    const maxByDay = new Map<string, number>();
+    const maxByKey = new Map<string, number>();
+    const periodKey = (date: Date, period: string) =>
+      `${dayKey(date)}|${period}`;
     for (const row of existingGroup) {
       const match = /^Group Bus\s*-\s*(\d+)/i.exec(row.code ?? '');
       const num = match ? Number(match[1]) : 0;
-      const key = dayKey(row.startDate);
-      if (num > (maxByDay.get(key) ?? 0)) maxByDay.set(key, num);
+      const key = periodKey(
+        row.startDate,
+        assignmentDeparturePeriod(row.bookings),
+      );
+      if (num > (maxByKey.get(key) ?? 0)) maxByKey.set(key, num);
     }
 
     const writes: any[] = [];
     for (const assignment of assignments) {
-      const key = dayKey(assignment.startDate);
-      const next = (maxByDay.get(key) ?? 0) + 1;
-      maxByDay.set(key, next);
+      const key = periodKey(
+        assignment.startDate,
+        assignmentDeparturePeriod(assignment.bookings),
+      );
+      const next = (maxByKey.get(key) ?? 0) + 1;
+      maxByKey.set(key, next);
       writes.push(
         this.prisma.assignment.update({
           where: { id: assignment.id },
