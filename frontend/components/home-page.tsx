@@ -171,7 +171,11 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
   const freeCancellation = formatFreeCancellation(tour.freeCancellationHours);
 
   return (
-    <Link href={href} className="home-highlight-card">
+    <Link
+      href={href}
+      className="home-highlight-card"
+      style={{ "--highlight-accent": priceColor } as CSSProperties}
+    >
       <div className="home-highlight-card-media">
         {tour.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
