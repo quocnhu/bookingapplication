@@ -1907,7 +1907,7 @@ html.dark .home-highlight-viewport {
   flex-direction: column;
   overflow: hidden;
   border-radius: 16px;
-  border: 1px solid var(--ant-color-border-secondary);
+  border: 2px solid var(--highlight-accent, var(--ant-color-border-secondary));
   background: var(--ant-color-bg-container);
   color: inherit;
   text-decoration: none;
