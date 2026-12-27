@@ -1880,18 +1880,8 @@ html.dark .home-highlight-viewport {
   display: flex;
   width: max-content;
   padding: 0 8px;
-  will-change: transform;
-}
-
-.home-highlight-track--loop {
   animation: home-highlight-move var(--highlight-duration, 40s) linear infinite;
-}
-
-.home-highlight-track--shuttle {
-  margin: 0 auto;
-  padding: 0;
-  animation: home-highlight-shuttle var(--highlight-duration, 7s) ease-in-out
-    infinite alternate;
+  will-change: transform;
 }
 
 .home-highlight-viewport:hover .home-highlight-track,
@@ -1909,20 +1899,9 @@ html.dark .home-highlight-viewport {
   }
 }
 
-/* Fewer than 4 highlighted tours: no duplicate copies, just a gentle
-   left→right drift and back within the box. */
-@keyframes home-highlight-shuttle {
-  from {
-    transform: translateX(-18px);
-  }
-  to {
-    transform: translateX(18px);
-  }
-}
-
 .home-highlight-card {
-  flex: 0 0 300px;
-  width: 300px;
+  flex: 0 0 270px;
+  width: 270px;
   margin-right: 16px;
   display: flex;
   flex-direction: column;
@@ -1937,14 +1916,6 @@ html.dark .home-highlight-viewport {
     transform 0.2s ease,
     box-shadow 0.2s ease,
     border-color 0.2s ease;
-}
-
-.home-highlight-track--shuttle .home-highlight-card {
-  margin-right: 0;
-}
-
-.home-highlight-track--shuttle .home-highlight-card + .home-highlight-card {
-  margin-left: 16px;
 }
 
 .home-highlight-card:hover {
