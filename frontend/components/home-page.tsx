@@ -153,9 +153,17 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
   const offers = getTourOffers(tour);
   const promoOffers = offers.filter((o) => o.promo);
   const promo = promoOffers.length > 0;
-  const fromPrice = Math.min(
-    ...offers.map((o) => (o.promo ? discountedPrice(o.price, o.pct) : o.price)),
+  const pricedOffers = offers.map((o) => ({
+    ...o,
+    finalPrice: o.promo ? discountedPrice(o.price, o.pct) : o.price,
+  }));
+  const lowestOffer = pricedOffers.reduce((lowest, offer) =>
+    offer.finalPrice < lowest.finalPrice ? offer : lowest,
   );
+  const fromPrice = lowestOffer.finalPrice;
+  const priceColor = lowestOffer.promo
+    ? "#dc2626"
+    : TYPE_TEXT_COLOR[lowestOffer.type] ?? "var(--ant-color-primary)";
   const href = `/tour/${tour.slug || tour.id}`;
   const discount = promoOffers.length
     ? Math.max(...promoOffers.map((o) => o.pct))
@@ -224,7 +232,7 @@ function HighlightTourCard({ tour }: { tour: HomepageTour }) {
         <div className="home-highlight-card-footer">
           <div className="home-highlight-card-price">
             <span>From</span>
-            <strong>{vnd(fromPrice)}</strong>
+            <strong style={{ color: priceColor }}>{vnd(fromPrice)}</strong>
             <em>/ person</em>
           </div>
           <span className="home-highlight-card-cta">
