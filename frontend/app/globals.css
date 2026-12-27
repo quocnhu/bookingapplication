@@ -1907,7 +1907,7 @@ html.dark .home-highlight-viewport {
   flex-direction: column;
   overflow: hidden;
   border-radius: 16px;
-  border: 2px solid var(--highlight-accent, var(--ant-color-border-secondary));
+  border: 1px solid var(--ant-color-border-secondary);
   background: var(--ant-color-bg-container);
   color: inherit;
   text-decoration: none;
@@ -1920,8 +1920,7 @@ html.dark .home-highlight-viewport {
 
 .home-highlight-card:hover {
   transform: translateY(-4px);
-  border-color: var(--highlight-accent, #f59e0b);
-  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.18);
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.14);
   color: inherit;
   text-decoration: none;
 }
