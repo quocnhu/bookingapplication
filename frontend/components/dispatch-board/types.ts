@@ -3,14 +3,31 @@ import dayjs from "dayjs";
 export interface BookingItem {
   id: string;
   bookingRef?: string;
+  confirmationCode?: string | null;
+  source?: string | null;
   customerName?: string;
   totalPax?: number;
+  paxDetail?: string | null;
   hotelName?: string;
   address?: string;
   phone?: string;
   mail?: string | null;
   channel?: string | null;
+  startingDate?: string | null;
   departureTime?: string | null;
+  totalAmount?: string | number | null;
+  currency?: string | null;
+  paymentDueAt?: string | null;
+  paymentCollectedAt?: string | null;
+  paymentCollectedByName?: string | null;
+  paymentConfirmedAt?: string | null;
+  paymentConfirmedByName?: string | null;
+  paymentNote?: string | null;
+  isNoShow?: boolean | null;
+  noShowReason?: string | null;
+  createdAt?: string | null;
+  createdWho?: string | null;
+  tour?: { name?: string | null; type?: string | null; adultPrice?: string | number | null; durationDays?: number | null } | null;
   pickupReminderSentAt?: string | null;
   confirmationEmailSentAt?: string | null;
   payment?: string | null;
@@ -25,8 +42,10 @@ export interface BookingItem {
   tourType?: string | null; // PRIVATE_TOUR | GROUP_TOUR
   // Provenance: the bus it was moved out of (keeps the red colour on the board).
   // The code is kept as text because an emptied regional bus is deleted.
+  movedFromBusId?: string | null;
   movedFromBus?: { code?: string; vehicle?: { plateNumber?: string } } | null;
   movedFromBusCode?: string | null;
+  movedBatchId?: string | null;
 }
 
 export interface MoveTargetOption {
@@ -36,6 +55,8 @@ export interface MoveTargetOption {
   sameTour: boolean;
   departureTime?: string | null;
   freeSeats: number;
+  available?: boolean;
+  reason?: string | null;
 }
 
 export interface PickupInfoItem {

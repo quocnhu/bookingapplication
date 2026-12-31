@@ -536,10 +536,6 @@ model Tour {
   // sorted before normal tours in the homepage grid).
   isHighlight Boolean @default(false)
 
-  // Alternative / translated names used to match OTA booking emails to this
-  // tour (e.g. Viator sends localized product names).
-  aliases String[] @default([])
-
   adultPrice            Decimal?      @default(0)
   childPrice            Decimal?      @default(0)
   infantPrice           Decimal?      @default(0)
@@ -832,6 +828,7 @@ model Booking {
   movedFromBusId   String?
   movedFromBus     Assignment? @relation("MovedFromBus", fields: [movedFromBusId], references: [id], onDelete: SetNull)
   movedFromBusCode String? // Kept even when an emptied source bus is deleted
+  movedBatchId     String? // Groups bookings moved together (e.g. one bus merge) so undo can take them all out
 
   createdWho String? // Who created the booking: user name or "Pub-Sub System"
 

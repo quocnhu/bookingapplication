@@ -85,7 +85,6 @@ interface TourState {
   region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
   isHighlight?: boolean;
-  aliases?: string[];
   durationDays?: number | null;
   durationValue?: number | null;
   durationUnit?: "HOUR" | "DAY" | null;
@@ -250,7 +249,6 @@ export default function TourItineraryEditorPage() {
         regionId: tour.regionId ?? null,
         thumbnailUrl: tour.thumbnailUrl,
         isHighlight: tour.isHighlight ?? false,
-        aliases: tour.aliases ?? [],
         durationDays: tour.durationDays ?? 1,
         durationValue: tour.durationValue,
         durationUnit: tour.durationUnit,

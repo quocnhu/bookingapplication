@@ -53,6 +53,11 @@ function renderItems(props: {
   ) => MoveTargetOption[];
   getMergeTargets?: (source: BoardItem) => MoveTargetOption[];
   onMergeBus?: (sourceId: string, targetId: string) => void;
+  onRestoreMovedBookings?: (
+    assignmentId: string,
+    sourceCode: string,
+    batchId?: string,
+  ) => void;
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -99,6 +104,7 @@ function renderItems(props: {
       getMoveTargets={props.getMoveTargets}
       getMergeTargets={props.getMergeTargets}
       onMergeBus={props.onMergeBus}
+      onRestoreMovedBookings={props.onRestoreMovedBookings}
       onTemplate={props.onTemplate}
       onVerify={props.onVerify}
       onReject={props.onReject}
@@ -194,6 +200,7 @@ export default function BoardColumn({
   getMoveTargets,
   getMergeTargets,
   onMergeBus,
+  onRestoreMovedBookings,
   onTemplate,
   onVerify,
   onReject,
@@ -237,6 +244,11 @@ export default function BoardColumn({
   ) => MoveTargetOption[];
   getMergeTargets?: (source: BoardItem) => MoveTargetOption[];
   onMergeBus?: (sourceId: string, targetId: string) => void;
+  onRestoreMovedBookings?: (
+    assignmentId: string,
+    sourceCode: string,
+    batchId?: string,
+  ) => void;
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -316,6 +328,7 @@ export default function BoardColumn({
           getMoveTargets,
           getMergeTargets,
           onMergeBus,
+          onRestoreMovedBookings,
           onTemplate,
           onVerify,
           onReject,

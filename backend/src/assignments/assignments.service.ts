@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -2888,6 +2889,7 @@ export class AssignmentsService {
           status: BookingStatus.ASSIGNED,
           movedFromBusId: source.id,
           movedFromBusCode: source.code ?? null,
+          movedBatchId: randomUUID(),
         },
       });
       return created;
@@ -3055,6 +3057,7 @@ export class AssignmentsService {
       )._max.paxSequence ?? 0;
 
     const bookingIds = sourceBookings.map((b: any) => b.id as string);
+    const movedBatchId = randomUUID();
     await this.prisma.$transaction(
       sourceBookings.map((booking: any) =>
         this.prisma.booking.update({
@@ -3065,6 +3068,7 @@ export class AssignmentsService {
             status: BookingStatus.ASSIGNED,
             movedFromBusId: source.id,
             movedFromBusCode: source.code ?? null,
+            movedBatchId,
           },
         }),
       ),
@@ -3108,6 +3112,333 @@ export class AssignmentsService {
       action: 'merge_out',
     });
     return this.findOne(targetId);
+  }
+
+  /**
+   * Undo a merge / move in one step: take every booking on this target bus
+   * that came from the given source bus code and put them back together.
+   *
+   * If the original source bus still exists and is open, the bookings move
+   * back to it. If it was auto-deleted (the usual merge case), a bus is
+   * recreated with the same code when that code is free for the same period.
+   * No booking is left behind and origin tags are cleared on the restored set.
+   */
+  async restoreMovedBookings(
+    targetId: string,
+    sourceCode: string,
+    actor?: AuthenticatedUser,
+    batchId?: string,
+  ) {
+    const cleanCode = (sourceCode ?? '').trim();
+    const cleanBatchId = (batchId ?? '').trim() || null;
+    if (!cleanCode) {
+      throw new BadRequestException('Source bus code is required');
+    }
+
+    const target = await this.findOne(targetId, actor);
+    this.assertDetailsUnlocked(target, actor);
+    if (
+      target.status !== AssignmentStatus.PENDING &&
+      target.status !== AssignmentStatus.DISPATCHED
+    ) {
+      throw new BadRequestException('This bus is not open for changes');
+    }
+    await this.assertNotSealed(
+      target.startDate,
+      'take out moved bookings',
+      target.status,
+    );
+    if (this.isOutsourced(target)) {
+      throw new BadRequestException(
+        'Outsourced partner buses cannot be changed',
+      );
+    }
+
+    const movedBookings = await this.prisma.booking.findMany({
+      where: {
+        assignmentId: targetId,
+        status: { not: BookingStatus.CANCELED },
+        ...(cleanBatchId
+          ? { movedBatchId: cleanBatchId }
+          : { movedFromBusCode: cleanCode }),
+      },
+      include: { tour: true },
+      orderBy: { paxSequence: 'asc' },
+    });
+    if (movedBookings.length === 0) {
+      throw new BadRequestException(
+        `No bookings moved from ${cleanCode} were found on this bus`,
+      );
+    }
+
+    const restoredPax = movedBookings.reduce(
+      (sum, b) => sum + (b.totalPax ?? 0),
+      0,
+    );
+    const maxCapacity = 12;
+    if (restoredPax > maxCapacity) {
+      throw new BadRequestException(
+        `The moved bookings total ${restoredPax} pax, above the ${maxCapacity}/bus limit.`,
+      );
+    }
+    const bookingIds = movedBookings.map((b) => b.id);
+
+    // Prefer the real original bus when it still exists (e.g. only one
+    // passenger was moved, or the emptied source bus was not auto-deleted).
+    const sourceIds = [
+      ...new Set(
+        movedBookings
+          .map((b) => b.movedFromBusId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    let originalBus: any = null;
+    if (sourceIds.length === 1 && sourceIds[0] !== targetId) {
+      originalBus = await this.prisma.assignment.findUnique({
+        where: { id: sourceIds[0] },
+        include: {
+          vehicle: true,
+          bookings: {
+            where: { status: { not: BookingStatus.CANCELED } },
+            select: { totalPax: true, departureTime: true, tourType: true },
+          },
+        },
+      });
+    }
+
+    if (originalBus) {
+      if (
+        originalBus.status !== AssignmentStatus.PENDING &&
+        originalBus.status !== AssignmentStatus.DISPATCHED
+      ) {
+        throw new BadRequestException(
+          `Original bus ${originalBus.code ?? cleanCode} is no longer open for changes`,
+        );
+      }
+      await this.assertNotSealed(
+        originalBus.startDate,
+        'take out moved bookings',
+        originalBus.status,
+      );
+      const originalPax = originalBus.bookings.reduce(
+        (sum: number, b: any) => sum + (b.totalPax ?? 0),
+        0,
+      );
+      const capacity = Math.min(
+        Number(originalBus.vehicle?.capacity ?? maxCapacity) || maxCapacity,
+        maxCapacity,
+      );
+      if (originalPax + restoredPax > capacity) {
+        throw new BadRequestException(
+          `Original bus ${originalBus.code ?? cleanCode} only has ${Math.max(0, capacity - originalPax)} seats free but the moved bookings need ${restoredPax}.`,
+        );
+      }
+      const typeMismatch = movedBookings.some(
+        (b: any) =>
+          b.tourType && originalBus.tourType && b.tourType !== originalBus.tourType,
+      );
+      if (typeMismatch) {
+        throw new BadRequestException(
+          `Original bus ${originalBus.code ?? cleanCode} has a different tour type`,
+        );
+      }
+      const slotMismatch = movedBookings.some(
+        (b) => !matchesDepartureSlot(b.departureTime, originalBus.bookings),
+      );
+      if (slotMismatch) {
+        throw new BadRequestException(
+          `Original bus ${originalBus.code ?? cleanCode} has a different departure time now`,
+        );
+      }
+
+      let nextSequence =
+        (
+          await this.prisma.booking.aggregate({
+            where: { assignmentId: originalBus.id },
+            _max: { paxSequence: true },
+          })
+        )._max.paxSequence ?? 0;
+      await this.prisma.$transaction(
+        movedBookings.map((booking) =>
+          this.prisma.booking.update({
+            where: { id: booking.id },
+            data: {
+              assignmentId: originalBus.id,
+              paxSequence: ++nextSequence,
+              status: BookingStatus.ASSIGNED,
+              movedFromBusId: null,
+              movedFromBusCode: null,
+              movedBatchId: null,
+            },
+          }),
+        ),
+      );
+      await this.board.refreshSummaryForAssignment(originalBus.id);
+      await this.board.geoSort(originalBus.id);
+      await this.board.refreshSummaryForAssignment(targetId);
+      await this.board.geoSort(targetId);
+      await this.board.cleanupAssignmentIfEmpty(targetId);
+      for (const bookingId of bookingIds) {
+        await this.notifyMoveBooking(target, originalBus, bookingId);
+      }
+      await this.auditService.log({
+        entityType: 'Assignment',
+        entityId: originalBus.id,
+        action: 'RESTORE_MOVED_BOOKINGS',
+        beforeData: {
+          targetId,
+          targetCode: target.code,
+          sourceCode: cleanCode,
+          bookingIds,
+        },
+        afterData: {
+          restoredTo: originalBus.id,
+          restoredCode: originalBus.code,
+          bookingIds,
+        },
+        changedBy: actor?.id,
+      });
+      this.gateway.notifyAll('board:refresh', {
+        assignmentId: originalBus.id,
+        action: 'restore_moved_in',
+      });
+      this.gateway.notifyAll('board:refresh', {
+        assignmentId: targetId,
+        action: 'restore_moved_out',
+      });
+      return this.findOne(originalBus.id);
+    }
+
+    // The source bus was deleted (merge): recreate its bus with the same code
+    // when free for this period, otherwise the next number for the period.
+    const tourCounts = new Map<string, number>();
+    for (const booking of movedBookings) {
+      const name = booking.tour?.name ?? booking.tourName ?? null;
+      if (name) tourCounts.set(name, (tourCounts.get(name) ?? 0) + 1);
+    }
+    const tourName =
+      [...tourCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+      target.tourName ??
+      'Untitled tour';
+    const tourType =
+      movedBookings[0].tour?.type ??
+      movedBookings[0].tourType ??
+      target.tourType ??
+      TourType.GROUP_TOUR;
+    const durationDays =
+      movedBookings[0].tour?.durationDays ?? target.durationDays ?? 1;
+    const executionMode = movedBookings[0].tour
+      ? movedBookings[0].tour.requiresGuide === false
+        ? AssignmentExecutionMode.COMPANY_DRIVER_ONLY
+        : AssignmentExecutionMode.COMPANY_GUIDED
+      : target.executionMode ?? AssignmentExecutionMode.COMPANY_GUIDED;
+
+    const label = tourType === TourType.PRIVATE_TOUR ? 'Priv' : 'Group';
+    const period = departurePeriod(
+      movedBookings[0].departureTime ??
+        (target.bookings ?? []).find((b: any) => b.departureTime)
+          ?.departureTime ??
+        null,
+    );
+    const dayStart = new Date(target.startDate);
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+    const existingDay = await this.prisma.assignment.findMany({
+      where: { startDate: { gte: dayStart, lt: dayEnd } },
+      select: {
+        id: true,
+        code: true,
+        bookings: { select: { departureTime: true } },
+      },
+    });
+    const samePeriod = existingDay.filter(
+      (item) =>
+        item.id !== targetId &&
+        assignmentDeparturePeriod(item.bookings) === period,
+    );
+    let code = cleanCode;
+    if (samePeriod.some((item) => item.code === cleanCode)) {
+      const numbers = samePeriod
+        .filter((item) => (item.code ?? '').startsWith(`${label} Bus -`))
+        .map((item) =>
+          parseInt((item.code ?? '').split('-')[1]?.trim() ?? '0', 10),
+        )
+        .filter((n) => !Number.isNaN(n));
+      code = `${label} Bus - ${numbers.length ? Math.max(...numbers) + 1 : 1}`;
+    }
+
+    const startDate = new Date(target.startDate);
+    const endDate = new Date(startDate);
+    endDate.setUTCDate(endDate.getUTCDate() + Math.max(1, durationDays - 1));
+    const restoredBus = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.assignment.create({
+        data: {
+          code,
+          startDate,
+          endDate,
+          status: AssignmentStatus.PENDING,
+          origin: AssignmentOrigin.MANUAL,
+          executionMode,
+          tourType,
+          tourName,
+          durationDays,
+          totalPax: restoredPax,
+          createdWho: actor?.name ?? actor?.email ?? 'Undo merge',
+          vehicleId: null,
+          providerId: null,
+        },
+      });
+      for (let i = 0; i < movedBookings.length; i++) {
+        await tx.booking.update({
+          where: { id: movedBookings[i].id },
+          data: {
+            assignmentId: created.id,
+            paxSequence: i + 1,
+            status: BookingStatus.ASSIGNED,
+            movedFromBusId: null,
+            movedFromBusCode: null,
+            movedBatchId: null,
+          },
+        });
+      }
+      return created;
+    });
+
+    await this.board.refreshSummaryForAssignment(targetId);
+    await this.board.geoSort(targetId);
+    await this.board.cleanupAssignmentIfEmpty(targetId);
+    await this.board.refreshSummaryForAssignment(restoredBus.id);
+    await this.board.geoSort(restoredBus.id);
+    for (const bookingId of bookingIds) {
+      await this.notifyMoveBooking(target, restoredBus, bookingId);
+    }
+    await this.auditService.log({
+      entityType: 'Assignment',
+      entityId: restoredBus.id,
+      action: 'RESTORE_MOVED_BOOKINGS',
+      beforeData: {
+        targetId,
+        targetCode: target.code,
+        sourceCode: cleanCode,
+        bookingIds,
+      },
+      afterData: {
+        restoredTo: restoredBus.id,
+        restoredCode: restoredBus.code,
+        bookingIds,
+      },
+      changedBy: actor?.id,
+    });
+    this.gateway.notifyAll('board:refresh', {
+      assignmentId: restoredBus.id,
+      action: 'restore_moved_in',
+    });
+    this.gateway.notifyAll('board:refresh', {
+      assignmentId: targetId,
+      action: 'restore_moved_out',
+    });
+    return this.findOne(restoredBus.id);
   }
 
   async removeBooking(
@@ -3248,6 +3579,7 @@ export class AssignmentsService {
       data: {
         movedFromBusId: sourceStillExists ? fromAssignmentId : null,
         movedFromBusCode: fromAssignment?.code ?? null,
+        movedBatchId: randomUUID(),
       },
     });
     await this.confirmRegionalBookings([bookingId]);

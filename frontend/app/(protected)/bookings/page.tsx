@@ -27,7 +27,7 @@ import {
   Typography,
 } from "antd";
 import { message } from "@/lib/antd-message";
-import dayjs from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 import {
   CarOutlined,
   ClockCircleOutlined,
@@ -44,6 +44,105 @@ import { isUnpaidPayPalBooking } from "@/lib/unpaid";
 import { useSystemToday } from "@/lib/use-system-today";
 import DispatchBoard from "@/components/dispatch-board";
 import PhoneInput from "@/components/phone-input";
+
+const { RangePicker } = DatePicker;
+
+type BookingDateRange = [Dayjs, Dayjs];
+
+function TextFilter({
+  selectedKeys,
+  setSelectedKeys,
+  confirm,
+  clearFilters,
+  placeholder,
+}: {
+  selectedKeys: any[];
+  setSelectedKeys: (keys: any[]) => void;
+  confirm: (options?: any) => void;
+  clearFilters?: () => void;
+  placeholder?: string;
+}) {
+  const value = selectedKeys?.[0] ?? "";
+  return (
+    <div style={{ padding: 8, minWidth: 200 }}>
+      <Input
+        size="small"
+        placeholder={placeholder ?? "Search…"}
+        value={value}
+        onChange={(e) =>
+          setSelectedKeys(e.target.value ? [e.target.value] : [])
+        }
+        onPressEnter={() => confirm()}
+        allowClear
+      />
+      <Flex gap={6} justify="flex-end" style={{ marginTop: 8 }}>
+        <Button
+          size="small"
+          onClick={() => {
+            clearFilters?.();
+            confirm();
+          }}
+        >
+          Reset
+        </Button>
+        <Button size="small" type="primary" onClick={() => confirm()}>
+          Apply
+        </Button>
+      </Flex>
+    </div>
+  );
+}
+
+function textFilter(placeholder?: string) {
+  return (props: any) => <TextFilter {...props} placeholder={placeholder} />;
+}
+
+function DateRangeFilter({
+  value,
+  onOk,
+  onReset,
+}: {
+  value: BookingDateRange | null;
+  onOk: (range: BookingDateRange) => void;
+  onReset: () => void;
+}) {
+  const [draft, setDraft] = useState<[Dayjs | null, Dayjs | null] | null>(
+    value ?? null,
+  );
+  return (
+    <div style={{ padding: 8, minWidth: 250 }}>
+      <RangePicker
+        size="small"
+        value={draft}
+        onChange={(range) =>
+          setDraft(
+            range && range[0] && range[1]
+              ? [range[0], range[1]]
+              : range
+                ? [range[0] ?? null, range[1] ?? null]
+                : null,
+          )
+        }
+        style={{ width: "100%" }}
+      />
+      <Flex gap={6} justify="flex-end" style={{ marginTop: 8 }}>
+        <Button size="small" onClick={onReset}>
+          Reset
+        </Button>
+        <Button
+          size="small"
+          type="primary"
+          disabled={!draft?.[0] || !draft?.[1]}
+          onClick={() => {
+            if (draft?.[0] && draft?.[1]) onOk([draft[0], draft[1]]);
+          }}
+        >
+          Apply
+        </Button>
+      </Flex>
+    </div>
+  );
+}
 
 const BOOKING_STATUS = ["PENDING", "ASSIGNED", "CANCELED"];
 const ASSIGNMENT_STATUS = ["PENDING", "DISPATCHED", "COMPLETED", "CANCELED"];
@@ -116,6 +215,8 @@ export default function BookingsPage() {
   const [bookingsPage, setBookingsPage] = useState(1);
   const [bookingsPageSize, setBookingsPageSize] = useState(20);
   const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [bookingDateRange, setBookingDateRange] =
+    useState<BookingDateRange | null>(null);
   const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [cancelWindowHours, setCancelWindowHours] = useState(
     DEFAULT_CANCEL_WINDOW_HOURS,
@@ -537,6 +638,12 @@ export default function BookingsPage() {
           page: bookingsPage,
           limit: bookingsPageSize,
           ...(unpaidOnly ? { unpaid: true } : {}),
+          ...(bookingDateRange
+            ? {
+                startDate: bookingDateRange[0].format("YYYY-MM-DD"),
+                endDate: bookingDateRange[1].format("YYYY-MM-DD"),
+              }
+            : {}),
         },
       })
       .then((r) => {
@@ -657,7 +764,7 @@ export default function BookingsPage() {
 
   useEffect(() => {
     if (hasPermission("booking.read")) loadBookings();
-  }, [bookingsPage, bookingsPageSize, unpaidOnly]);
+  }, [bookingsPage, bookingsPageSize, unpaidOnly, bookingDateRange]);
 
   useEffect(() => {
     if (hasPermission("assignment.read")) loadAssignments();
@@ -944,7 +1051,8 @@ export default function BookingsPage() {
           )}
         </Flex>
       ),
-      onFilter: (v: any, r: any) => (r.bookingRef ?? "").toLowerCase().includes(v.toLowerCase()),
+      filterDropdown: textFilter("Search ref…"),
+      onFilter: (v: any, r: any) => (r.bookingRef ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
       title: "Customer",
@@ -958,7 +1066,8 @@ export default function BookingsPage() {
             {v}
           </Typography.Text>
         ) : "—",
-      onFilter: (v: any, r: any) => (r.customerName ?? "").toLowerCase().includes(v.toLowerCase()),
+      filterDropdown: textFilter("Search customer…"),
+      onFilter: (v: any, r: any) => (r.customerName ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
       title: "Hotel",
@@ -973,7 +1082,7 @@ export default function BookingsPage() {
           </Typography.Text>
         ) : "—";
       },
-      filters: Array.from(new Set(bookings.map((b: any) => b.hotelName).filter(Boolean))).sort().map((h: any) => ({ text: h, value: h })),
+      filterDropdown: textFilter("Search hotel…"),
       onFilter: (v: any, r: any) => (r.hotelName ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
@@ -989,7 +1098,7 @@ export default function BookingsPage() {
           </Typography.Text>
         ) : "—";
       },
-      filters: Array.from(new Set(bookings.map((b: any) => b.address).filter(Boolean))).sort().map((a: any) => ({ text: a, value: a })),
+      filterDropdown: textFilter("Search address…"),
       onFilter: (v: any, r: any) => (r.address ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
@@ -1004,7 +1113,8 @@ export default function BookingsPage() {
           </Typography.Text>
         ) : "—";
       },
-      onFilter: (v: any, r: any) => (r.phone ?? "").toLowerCase().includes(v.toLowerCase()),
+      filterDropdown: textFilter("Search phone…"),
+      onFilter: (v: any, r: any) => (r.phone ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
       title: "Tour",
@@ -1070,26 +1180,48 @@ export default function BookingsPage() {
           </Flex>
         );
       },
+      filterDropdown: textFilter("Search tour…"),
       onFilter: (v: any, r: any) =>
         [r.tour?.name, r.tourName]
           .filter(Boolean)
-          .some((name: string) => name.toLowerCase().includes(v.toLowerCase())),
+          .some((name: string) => name.toLowerCase().includes(String(v).toLowerCase())),
     },
     {
       title: "Date",
       dataIndex: "startingDate",
       key: "startingDate",
-      width: 100,
+      width: 115,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : "—"),
       sorter: (a: any, b: any) =>
         new Date(a.startingDate).getTime() - new Date(b.startingDate).getTime(),
+      filteredValue: bookingDateRange ? ["range"] : null,
+      filterDropdown: ({ clearFilters, close }: any) => (
+        <DateRangeFilter
+          value={bookingDateRange}
+          onOk={(range) => {
+            setBookingDateRange(range);
+            setBookingsPage(1);
+            close();
+          }}
+          onReset={() => {
+            clearFilters?.();
+            setBookingDateRange(null);
+            setBookingsPage(1);
+            close();
+          }}
+        />
+      ),
+      onFilter: () => true,
     },
     {
       title: "Pax",
       dataIndex: "totalPax",
       key: "totalPax",
-      width: 60,
+      width: 70,
       render: (v: number) => (v ? <Typography.Text strong>{v}</Typography.Text> : "—"),
+      filterDropdown: textFilter("Pax"),
+      onFilter: (v: any, r: any) =>
+        String(r.totalPax ?? "") === String(v ?? "").trim(),
     },
     {
       title: "Channel",
@@ -1153,7 +1285,8 @@ export default function BookingsPage() {
           </Typography.Text>
         ) : "—";
       },
-      onFilter: (v: any, r: any) => (r.notes ?? "").toLowerCase().includes(v.toLowerCase()),
+      filterDropdown: textFilter("Search note…"),
+      onFilter: (v: any, r: any) => (r.notes ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
       title: "Status",

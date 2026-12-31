@@ -9,6 +9,7 @@ import {
   Segmented,
   Select,
   Space,
+  Spin,
   Table,
   Tag,
   Tooltip,
@@ -133,6 +134,16 @@ function assignmentOverlapsLeave(a: AvailAssignment, l: AvailLeave) {
   const lStart = dayjs(l.startDate).startOf("day").valueOf();
   const lEnd = dayjs(l.endDate).startOf("day").valueOf();
   return aStart <= lEnd && aEnd >= lStart;
+}
+
+function busyTooltip(a: AvailAssignment) {
+  return `${a.code ?? "Bus"}${a.plateNumber ? ` · ${a.plateNumber}` : ""} · ${a.tourName ?? "Tour"} · ${a.status ?? ""}${
+    a.paid
+      ? ` · ✓ Paid${a.paidToName ? ` to ${a.paidToName}` : ""}`
+      : a.moneyVerifiedAt
+        ? " · Unpaid (money locked, not exported)"
+        : " · Unpaid (not exported)"
+  }`;
 }
 
 export default function CrewAvailabilityDrawer({
@@ -548,50 +559,148 @@ export default function CrewAvailabilityDrawer({
     [days, today],
   );
 
+  const mobileDayState = (row: CrewRow, d: Dayjs) => {
+    const onLeave = row.member.leaves?.find((l) => coversLeave(d, l));
+    if (onLeave) {
+      return {
+        short: "Off",
+        color: LEAVE_COLOR,
+        background:
+          "repeating-linear-gradient(45deg, rgba(250, 84, 28, 0.16) 0 6px, rgba(250, 84, 28, 0.05) 6px 12px)",
+        border: "1px solid rgba(250, 84, 28, 0.45)",
+        tooltip: `Off (${onLeave.status}) · ${dayjs(onLeave.startDate).format("DD MMM YYYY")} → ${dayjs(onLeave.endDate).format("DD MMM YYYY")}`,
+      };
+    }
+    const busyList = row.member.assignments.filter((a) => covers(d, a));
+    if (busyList.length === 0) {
+      const onHold = row.member.holds?.find((h) => coversHold(d, h));
+      if (onHold) {
+        return {
+          short: "Held",
+          color: HOLD_COLOR,
+          background:
+            "repeating-linear-gradient(45deg, rgba(235, 47, 150, 0.16) 0 6px, rgba(235, 47, 150, 0.05) 6px 12px)",
+          border: "1px solid rgba(235, 47, 150, 0.45)",
+          tooltip: `On hold · ${dayjs(onHold.startDate).format("DD MMM YYYY")} → ${dayjs(onHold.endDate).format("DD MMM YYYY")}${onHold.note ? ` · ${onHold.note}` : ""}`,
+        };
+      }
+    }
+    const busy = busyList[0];
+    if (busy) {
+      const done = busy.status === "COMPLETED";
+      const extra = busyList.length - 1;
+      const text = busy.paid
+        ? `✓ ${busy.code ?? "Paid"}`
+        : done
+          ? `✓ ${busy.code ?? "Done"}`
+          : `${busy.code ?? "Busy"}`;
+      return {
+        short: `${text}${extra > 0 ? ` +${extra}` : ""}`,
+        color: busy.paid ? "#389e0d" : done ? "#8c8c8c" : "#d46b08",
+        background: busy.paid
+          ? "rgba(82, 196, 26, 0.14)"
+          : done
+            ? "rgba(0, 0, 0, 0.04)"
+            : "rgba(250, 140, 22, 0.16)",
+        border: busy.paid
+          ? "1px solid rgba(82, 196, 26, 0.55)"
+          : done
+            ? "1px solid #d9d9d9"
+            : "1px solid rgba(250, 140, 22, 0.45)",
+        tooltip: (
+          <div style={{ whiteSpace: "pre-line" }}>
+            {busyList.map(busyTooltip).join("\n")}
+          </div>
+        ),
+      };
+    }
+    return {
+      short: "Free",
+      color: "#389e0d",
+      background: "rgba(82, 196, 26, 0.10)",
+      border: "1px dashed rgba(82, 196, 26, 0.45)",
+      tooltip: "Available — no tour",
+    };
+  };
+
+  const legendTags = (
+    <>
+      <Tooltip title="Available — no tour assigned">
+        <Tag
+          icon={<span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#52c41a", marginRight: 4 }} />}
+          color="green"
+        >
+          Free
+        </Tag>
+      </Tooltip>
+      <Tooltip title="On tour — assigned to a running bus">
+        <Tag color="orange">On tour</Tag>
+      </Tooltip>
+      <Tooltip title="Tour completed">
+        <Tag color="default">Done</Tag>
+      </Tooltip>
+      <Tooltip title="Exported payment period — Accounting checked the total and clicked Accept/Export">
+        <Tag color="success">✓ Paid</Tag>
+      </Tooltip>
+      <Tooltip title="Money not exported yet — still unpaid">
+        <Tag color="default">Unpaid</Tag>
+      </Tooltip>
+      <Tooltip title="Off — tourguide or driver has day leaves">
+        <Tag color="volcano">Off</Tag>
+      </Tooltip>
+      <Tooltip title="Day held / unavailable">
+        <Tag color="magenta">Held</Tag>
+      </Tooltip>
+    </>
+  );
+
   return (
     <Drawer
+      rootClassName="crew-availability-drawer"
       title="Crew availability calendar"
       open={open}
       onClose={onClose}
       size="92%"
       destroyOnClose
       extra={
-        <Space>
-          <RangePicker
-            allowEmpty={[false, false]}
-            value={range}
-            onChange={(v) => {
-              if (v && v[0] && v[1]) setRange([v[0].startOf("day"), v[1].startOf("day")]);
-            }}
-            format="DD MMM YYYY"
-          />
-          <Tooltip title="Available — no tour assigned">
-            <Tag
-              icon={<span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#52c41a", marginRight: 4 }} />}
-              color="green"
-            >
-              Free
-            </Tag>
-          </Tooltip>
-          <Tooltip title="On tour — assigned to a running bus">
-            <Tag color="orange">On tour</Tag>
-          </Tooltip>
-          <Tooltip title="Tour completed">
-            <Tag color="default">Done</Tag>
-          </Tooltip>
-          <Tooltip title="Exported payment period — Accounting checked the total and clicked Accept/Export">
-            <Tag color="success">✓ Paid</Tag>
-          </Tooltip>
-          <Tooltip title="Money not exported yet — still unpaid">
-            <Tag color="default">Unpaid</Tag>
-          </Tooltip>
-          <Tooltip title="Off — tourguide or driver has day leaves">
-            <Tag color="volcano">Off</Tag>
-          </Tooltip>
-        </Space>
+        <div className="crew-avail-extra">
+          <Space wrap>
+            <RangePicker
+              allowEmpty={[false, false]}
+              value={range}
+              onChange={(v) => {
+                if (v && v[0] && v[1]) setRange([v[0].startOf("day"), v[1].startOf("day")]);
+              }}
+              format="DD MMM YYYY"
+            />
+            {legendTags}
+          </Space>
+        </div>
       }
     >
-      <Flex justify="flex-end" align="center" wrap gap={6} style={{ marginBottom: 10 }}>
+      <div className="crew-avail-mobile-controls">
+        <RangePicker
+          allowEmpty={[false, false]}
+          value={range}
+          onChange={(v) => {
+            if (v && v[0] && v[1])
+              setRange([v[0].startOf("day"), v[1].startOf("day")]);
+          }}
+          format="DD MMM YYYY"
+          style={{ width: "100%" }}
+        />
+        <Flex wrap gap={6} align="center">
+          {legendTags}
+        </Flex>
+      </div>
+      <Flex
+        className="crew-avail-role-row"
+        justify="flex-end"
+        align="center"
+        wrap
+        gap={6}
+        style={{ marginBottom: 10 }}
+      >
         <Segmented
           options={[
             { label: "Tourguide", value: "guide" },
@@ -601,7 +710,13 @@ export default function CrewAvailabilityDrawer({
           onChange={(v) => setRole(v as "guide" | "driver")}
         />
       </Flex>
-      <Flex wrap gap={8} align="center" style={{ marginBottom: 10 }}>
+      <Flex
+        className="crew-avail-filter-row"
+        wrap
+        gap={8}
+        align="center"
+        style={{ marginBottom: 10 }}
+      >
         {role === "guide" ? (
           <Select
             size="small"
@@ -627,25 +742,161 @@ export default function CrewAvailabilityDrawer({
           />
         )}
       </Flex>
-      <Table<CrewRow>
-        rowKey="key"
-        size="small"
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        pagination={false}
-        sticky
-        scroll={{ x: 240 + days.length * 78 }}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="No crew data"
-              style={{ padding: 32 }}
-            />
-          ),
-        }}
-      />
+
+      <div className="crew-avail-desktop-table">
+        <Table<CrewRow>
+          rowKey="key"
+          size="small"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          pagination={false}
+          sticky
+          scroll={{ x: 240 + days.length * 78 }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No crew data"
+                style={{ padding: 32 }}
+              />
+            ),
+          }}
+        />
+      </div>
+
+      <div className="crew-avail-mobile-list">
+        {loading ? (
+          <Flex justify="center" style={{ padding: "32px 0" }}>
+            <Spin />
+          </Flex>
+        ) : rows.length === 0 ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="No crew data"
+            style={{ padding: 32 }}
+          />
+        ) : (
+          rows.map((row) => {
+            const activeLeaves = (row.member.leaves ?? []).filter(
+              (l) => l.status !== "REJECTED",
+            );
+            const activeHolds = row.member.holds ?? [];
+            const visibleHold = activeHolds.find((h) =>
+              days.some((d) => coversHold(d, h)),
+            );
+            const offToday = activeLeaves.find((l) =>
+              coversLeave(today, l),
+            );
+            const offLeave =
+              offToday ??
+              activeLeaves.find((l) => days.some((d) => coversLeave(d, l)));
+            const leaveConflicts = (row.member.assignments ?? []).filter(
+              (a) =>
+                a.status !== "CANCELED" &&
+                activeLeaves.some((l) => assignmentOverlapsLeave(a, l)),
+            );
+            const tours = row.member.assignments ?? [];
+            const paidCount = tours.filter((a) => a.paid).length;
+            const paidLabel =
+              tours.length === 0
+                ? null
+                : paidCount === tours.length
+                  ? `✓ Paid`
+                  : paidCount > 0
+                    ? `${paidCount}/${tours.length} paid`
+                    : "Unpaid";
+            return (
+              <div key={row.key} className="crew-avail-mobile-card">
+                <div className="crew-avail-mobile-head">
+                  <span
+                    style={{
+                      width: 9,
+                      height: 9,
+                      borderRadius: "50%",
+                      background: row.color,
+                      flex: "none",
+                      marginTop: 4,
+                    }}
+                  />
+                  <Flex vertical gap={3} style={{ minWidth: 0, flex: 1 }}>
+                    <Flex gap={4} align="center" wrap>
+                      <Text strong style={{ fontSize: 14 }}>
+                        {row.name}
+                      </Text>
+                      {offLeave && (
+                        <Tag
+                          color={offToday ? "red" : "volcano"}
+                          style={{ margin: 0, fontSize: 10 }}
+                        >
+                          {offToday ? "Off today" : "Off"}
+                        </Tag>
+                      )}
+                      {visibleHold && (
+                        <Tag color="magenta" style={{ margin: 0, fontSize: 10 }}>
+                          Held
+                        </Tag>
+                      )}
+                      {leaveConflicts.length > 0 && (
+                        <Tag color="magenta" style={{ margin: 0, fontSize: 10 }}>
+                          Assigned while off
+                        </Tag>
+                      )}
+                      {paidLabel && (
+                        <Tag
+                          color={
+                            tours.length > 0 && paidCount === tours.length
+                              ? "success"
+                              : paidCount > 0
+                                ? "warning"
+                                : "default"
+                          }
+                          style={{ margin: 0, fontSize: 10 }}
+                        >
+                          {paidLabel}
+                        </Tag>
+                      )}
+                    </Flex>
+                    <Text type="secondary" style={{ fontSize: 11 }}>
+                      {row.kind === "guide" ? "Guide" : "Driver"}
+                      {row.attr ? ` · ${row.attr}` : ""}
+                    </Text>
+                  </Flex>
+                </div>
+                <div className="crew-avail-days-scroll">
+                  {days.map((d) => {
+                    const state = mobileDayState(row, d);
+                    return (
+                      <Tooltip key={d.format("YYYY-MM-DD")} title={state.tooltip}>
+                        <div
+                          className="crew-avail-day-tile"
+                          style={{
+                            background: state.background,
+                            border: state.border,
+                          }}
+                        >
+                          <div className="crew-avail-day-head">
+                            <span>{d.format("DD MMM")}</span>
+                            <span className="crew-avail-day-week">
+                              {d.isSame(today, "day") ? "Today" : d.format("ddd")}
+                            </span>
+                          </div>
+                          <span
+                            className="crew-avail-day-state"
+                            style={{ color: state.color }}
+                          >
+                            {state.short}
+                          </span>
+                        </div>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
     </Drawer>
   );
 }

@@ -29,6 +29,7 @@ import {
   MoveBookingDto,
   QueryAssignmentDto,
   ReorderBookingsDto,
+  RestoreMovedBookingsDto,
   ReturnPartnerHandoffDto,
   SetBoardOriginDto,
   SubmitTourReportDto,
@@ -364,6 +365,22 @@ export class AssignmentsController {
       dto.targetAssignmentId,
       actor,
       dto.allowDifferentTour === true,
+    );
+  }
+
+  /** Undo a merge / move: take out all bookings that came from one bus. */
+  @Post(':id/restore-moved')
+  @Permissions('assignment.update')
+  restoreMovedBookings(
+    @Param('id') id: string,
+    @Body() dto: RestoreMovedBookingsDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.assignmentsService.restoreMovedBookings(
+      id,
+      dto.sourceCode,
+      actor,
+      dto.batchId,
     );
   }
 

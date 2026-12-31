@@ -214,6 +214,16 @@ export class MergeAssignmentDto {
   allowDifferentTour?: boolean;
 }
 
+/** Take out all bookings on a bus that came from a given source bus code/batch. */
+export class RestoreMovedBookingsDto {
+  @IsString()
+  sourceCode: string;
+
+  @IsOptional()
+  @IsString()
+  batchId?: string;
+}
+
 /** Reorder passengers within a bus (drag-and-drop, bookingflow.md step 3). */
 export class ReorderBookingsDto {
   @IsArray()

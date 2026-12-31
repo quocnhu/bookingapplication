@@ -21,10 +21,22 @@ import {
   Switch,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
 import { message } from "@/lib/antd-message";
-import { PlusOutlined, DeleteOutlined, EditOutlined, PictureOutlined, ScheduleOutlined, CloseCircleOutlined, TagsOutlined, DownloadOutlined, UploadOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  PictureOutlined,
+  ScheduleOutlined,
+  CloseCircleOutlined,
+  TagsOutlined,
+  DownloadOutlined,
+  UploadOutlined,
+  QuestionCircleOutlined,
+} from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { api, getErrorMessage } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
@@ -46,6 +58,21 @@ import MarqueeText from "@/components/marquee-text";
 
 const MAX_PRIVATE_PRICE_ROWS = 45;
 
+const labelWithHint = (label: string, hint: string) => (
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+    {label}
+    <Tooltip title={hint}>
+      <QuestionCircleOutlined
+        style={{
+          color: "var(--ant-color-text-tertiary)",
+          fontSize: 12,
+          cursor: "help",
+        }}
+      />
+    </Tooltip>
+  </span>
+);
+
 const formatVnd = (value: number) =>
   `${Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} ₫`;
 
@@ -59,7 +86,6 @@ interface Tour {
   region?: { id: string; name: string; color?: string | null } | null;
   thumbnailUrl?: string | null;
   isHighlight?: boolean;
-  aliases?: string[];
   durationDays?: number | null;
   durationValue?: number | null;
   durationUnit?: "HOUR" | "DAY" | null;
@@ -698,7 +724,6 @@ export default function ToursPage() {
       regionId: tour?.regionId ?? null,
       thumbnailUrl: tour?.thumbnailUrl ?? null,
       isHighlight: tour?.isHighlight ?? false,
-      aliases: tour?.aliases ?? [],
       durationDays: tour?.durationDays ?? 1,
       durationValue: tour?.durationValue ?? tour?.durationDays ?? 1,
       durationUnit: tour?.durationUnit ?? "DAY",
@@ -778,7 +803,6 @@ export default function ToursPage() {
       regionId: values.regionId ?? null,
       thumbnailUrl: values.thumbnailUrl,
       isHighlight: values.isHighlight ?? false,
-      aliases: values.aliases ?? [],
       durationDays,
       durationValue,
       durationUnit,
@@ -1141,18 +1165,6 @@ export default function ToursPage() {
           >
             <Input placeholder="e.g. Ha Long Bay Full Day" />
           </Form.Item>
-          <Form.Item
-            name="aliases"
-            label="Alternative / translated names"
-            extra="OTA emails may use a translated product name (e.g. Chinese). Add matching names here so bookings link to this tour automatically."
-          >
-            <Select
-              mode="tags"
-              tokenSeparators={[","]}
-              placeholder="e.g. 私人机场接送服务 - 胡志明市"
-              options={[]}
-            />
-          </Form.Item>
           <Row gutter={12}>
             <Col span={8}>
               <Form.Item
@@ -1205,9 +1217,11 @@ export default function ToursPage() {
           </Row>
           <Form.Item
             name="requiresGuide"
-            label="Crew requirement"
+            label={labelWithHint(
+              "Crew requirement",
+              "Driver only skips the guide and sends the driver's money straight to Accounting.",
+            )}
             valuePropName="checked"
-            extra="Driver only skips the guide and sends the driver's money straight to Accounting."
           >
             <Switch
               checkedChildren="Guide + driver"
@@ -1216,8 +1230,10 @@ export default function ToursPage() {
           </Form.Item>
           <Form.Item
             name="regionId"
-            label="Region / branch table"
-            extra="Select a region to handle this tour in that region's table on the Dispatch Board (not the General board). A tour can belong to only one region; leave empty for the General board. Manage regions from the Dispatch Board → Regions."
+            label={labelWithHint(
+              "Region / branch table",
+              "Select a region to handle this tour in that region's table on the Dispatch Board (not the General board). A tour can belong to only one region; leave empty for the General board. Manage regions from the Dispatch Board → Regions.",
+            )}
           >
             <Select
               allowClear
@@ -1230,9 +1246,11 @@ export default function ToursPage() {
           </Form.Item>
           <Form.Item
             name="isHighlight"
-            label="Highlight on homepage"
+            label={labelWithHint(
+              "Highlight on homepage",
+              "Shows this tour in the moving Highlight tours box on the homepage and puts it first in the homepage tour list.",
+            )}
             valuePropName="checked"
-            extra="Shows this tour in the moving Highlight tours box on the homepage and puts it first in the homepage tour list."
           >
             <Switch checkedChildren="Highlighted" unCheckedChildren="Normal" />
           </Form.Item>
@@ -1250,8 +1268,10 @@ export default function ToursPage() {
           </Form.Item>
           <Form.Item
             name="departureTimes"
-            label="Departure times"
-            extra="Type a time and press Enter, e.g. 08:00, 13:30"
+            label={labelWithHint(
+              "Departure times",
+              "Type a time and press Enter, e.g. 08:00, 13:30",
+            )}
             rules={[
               {
                 validator: (_, value: string[] | undefined) => {
@@ -1276,8 +1296,10 @@ export default function ToursPage() {
           </Form.Item>
           <Form.Item
             name="categoryIds"
-            label="Categories"
-            extra="Used by the homepage and /tours filters"
+            label={labelWithHint(
+              "Categories",
+              "Used by the homepage and /tours filters",
+            )}
           >
             <Select
               mode="multiple"

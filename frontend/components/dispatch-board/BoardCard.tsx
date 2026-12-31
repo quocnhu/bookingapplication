@@ -31,6 +31,7 @@ import {
   EnvironmentOutlined,
   FileTextOutlined,
   DownOutlined,
+  InfoCircleOutlined,
   PhoneOutlined,
   PlusOutlined,
   PrinterOutlined,
@@ -53,6 +54,7 @@ import type {
   TourMeta,
 } from "./types";
 import MarqueeText from "@/components/MarqueeText";
+import BookingInfoDrawer from "./BookingInfoDrawer";
 import { useTourMoney } from "./use-tour-money";
 import { useApp } from "@/lib/app-context";
 import { isUnpaidPayPalBooking } from "@/lib/unpaid";
@@ -564,6 +566,7 @@ export default function BoardCard({
   getMoveTargets,
   getMergeTargets,
   onMergeBus,
+  onRestoreMovedBookings,
   onTemplate,
   onVerify,
   onReject,
@@ -608,6 +611,11 @@ export default function BoardCard({
   ) => MoveTargetOption[];
   getMergeTargets?: (source: BoardItem) => MoveTargetOption[];
   onMergeBus?: (sourceId: string, targetId: string) => void;
+  onRestoreMovedBookings?: (
+    assignmentId: string,
+    sourceCode: string,
+    batchId?: string,
+  ) => void;
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -657,6 +665,8 @@ export default function BoardCard({
     null,
   );
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
+  const [restoreMovedModalOpen, setRestoreMovedModalOpen] = useState(false);
+  const [infoBooking, setInfoBooking] = useState<BookingItem | null>(null);
   // The insertion position is shown (above/below the hovered row) instead of
   // highlighting the whole row, which was misleading - it looked like that
   // booking would be replaced. rowId + pos live in one state so they can
@@ -1013,6 +1023,44 @@ export default function BoardCard({
   const currentDriverSource = driverSourceLabel(a.driver, a.provider);
 
   const activeBookings = a.bookings?.filter((b) => b.status !== "CANCELED") ?? [];
+  const movedOriginGroups = (() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        batchId: string | null;
+        code: string;
+        bookings: number;
+        pax: number;
+        tours: Set<string>;
+      }
+    >();
+    for (const b of activeBookings) {
+      const rawCode = (b.movedFromBus?.code || b.movedFromBusCode || "").trim();
+      const batchId = (b.movedBatchId ?? "").trim() || null;
+      if (!rawCode && !batchId) continue;
+      const code = rawCode || "Moved bus";
+      const key = batchId ? `batch:${batchId}` : `code:${rawCode}`;
+      const group = map.get(key) ?? {
+        key,
+        batchId,
+        code,
+        bookings: 0,
+        pax: 0,
+        tours: new Set<string>(),
+      };
+      group.bookings += 1;
+      group.pax += b.totalPax ?? 0;
+      const tour = b.tourName ?? a.tourName;
+      if (tour) group.tours.add(tour);
+      map.set(key, group);
+    }
+    return [...map.values()].sort((x, y) => y.pax - x.pax);
+  })();
+  const movedBookingCount = movedOriginGroups.reduce(
+    (sum, group) => sum + group.bookings,
+    0,
+  );
   const busTourNames = Array.from(
     new Set(
       activeBookings
@@ -1696,7 +1744,7 @@ export default function BoardCard({
                     (interactive && activeBookings.length > 1
                       ? "18px "
                       : "") +
-                    "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 102px",
+                    "20px minmax(0,1.05fr) 90px minmax(0,1.55fr) 56px 32px 30px 74px",
                   alignItems: "center",
                   gap: 8,
                   padding: "2px 8px",
@@ -1767,7 +1815,19 @@ export default function BoardCard({
                   textAlign: "center",
                 }}
               >
-                INFO / ACTION
+                INFO
+              </Text>
+              <Text
+                type="secondary"
+                style={{
+                  fontSize: 9,
+                  fontWeight: 700,
+                  display: "block",
+                  width: "100%",
+                  textAlign: "center",
+                }}
+              >
+                ACTION
               </Text>
             </div>
             <List
@@ -1889,7 +1949,7 @@ export default function BoardCard({
                       (interactive && !isRegional && activeBookings.length > 1
                         ? "18px "
                         : "") +
-                      "20px minmax(0,1.05fr) 70px minmax(0,1.6fr) 64px 36px 102px",
+                      "20px minmax(0,1.05fr) 90px minmax(0,1.55fr) 56px 32px 30px 74px",
                     alignItems: "center",
                     gap: 8,
                     padding: "4px 4px",
@@ -2232,82 +2292,121 @@ export default function BoardCard({
                     {b.totalPax}
                   </Tag>
 
-                  <span
-                    className="board-bk-field board-bk-info"
-                    data-label="INFO"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 4,
-                      justifySelf: "center",
-                      width: "100%",
-                    }}
-                  >
-                    <BookingInfoCell
-                      booking={b}
-                      entries={moneyByBooking.get(b.id) ?? []}
-                    />
-                    {canConfirm &&
-                      a.status !== "COMPLETED" &&
-                      a.status !== "CANCELED" &&
-                      a.status !== "VERIFYING" &&
-                      !isPastTour && (
-                        <Flex
-                          className="board-bk-actions"
-                          vertical
-                          gap={4}
-                          align="center"
-                          style={{ width: 70 }}
-                        >
-                          {onCreateNewBus && (
-                            <Tooltip title="Create a new bus for this booking (named after its tour)">
-                              <Button
-                                className="board-bk-action-btn"
-                                size="small"
-                                icon={<PlusOutlined />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onCreateNewBus(b.id);
-                                }}
-                                style={{
-                                  width: 70,
-                                  height: 22,
-                                  padding: "0 4px",
-                                  fontSize: 10,
-                                  borderRadius: 6,
-                                  whiteSpace: "nowrap",
-                                  justifyContent: "center",
-                                }}
-                              >
-                                New bus
-                              </Button>
-                            </Tooltip>
+                  <span className="board-bk-info-action">
+                    <span
+                      className="board-bk-field board-bk-info"
+                      data-label="INFO"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 4,
+                        justifySelf: "center",
+                        width: "100%",
+                      }}
+                    >
+                      <BookingInfoCell
+                        booking={b}
+                        entries={moneyByBooking.get(b.id) ?? []}
+                      />
+                    </span>
+
+                    <span
+                      className="board-bk-field board-bk-action"
+                      data-label="ACTION"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        justifySelf: "center",
+                        width: "100%",
+                      }}
+                    >
+                      <Flex
+                        className="board-bk-actions"
+                        vertical
+                        gap={4}
+                        align="center"
+                        style={{ width: 70 }}
+                      >
+                        <Tooltip title="View booking info">
+                          <Button
+                            className="board-bk-action-btn"
+                            size="small"
+                            icon={<InfoCircleOutlined />}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInfoBooking(b);
+                            }}
+                            style={{
+                              width: 70,
+                              height: 22,
+                              padding: "0 4px",
+                              fontSize: 10,
+                              borderRadius: 6,
+                              whiteSpace: "nowrap",
+                              justifyContent: "center",
+                            }}
+                          >
+                            Info
+                          </Button>
+                        </Tooltip>
+                        {canConfirm &&
+                          a.status !== "COMPLETED" &&
+                          a.status !== "CANCELED" &&
+                          a.status !== "VERIFYING" &&
+                          !isPastTour && (
+                            <>
+                              {onCreateNewBus && (
+                                <Tooltip title="Create a new bus for this booking (named after its tour)">
+                                  <Button
+                                    className="board-bk-action-btn"
+                                    size="small"
+                                    icon={<PlusOutlined />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onCreateNewBus(b.id);
+                                    }}
+                                    style={{
+                                      width: 70,
+                                      height: 22,
+                                      padding: "0 4px",
+                                      fontSize: 10,
+                                      borderRadius: 6,
+                                      whiteSpace: "nowrap",
+                                      justifyContent: "center",
+                                    }}
+                                  >
+                                    New bus
+                                  </Button>
+                                </Tooltip>
+                              )}
+                              {getMoveTargets && (
+                                <Button
+                                  className="board-bk-action-btn"
+                                  size="small"
+                                  icon={<PlusOutlined />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setMoveTargetBookingId(b.id);
+                                  }}
+                                  style={{
+                                    width: 70,
+                                    height: 22,
+                                    padding: "0 4px",
+                                    fontSize: 10,
+                                    borderRadius: 6,
+                                    whiteSpace: "nowrap",
+                                    justifyContent: "center",
+                                  }}
+                                >
+                                  Add to
+                                </Button>
+                              )}
+                            </>
                           )}
-                          {getMoveTargets && (
-                            <Button
-                              className="board-bk-action-btn"
-                              size="small"
-                              icon={<PlusOutlined />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setMoveTargetBookingId(b.id);
-                              }}
-                              style={{
-                                width: 70,
-                                height: 22,
-                                padding: "0 4px",
-                                fontSize: 10,
-                                borderRadius: 6,
-                                whiteSpace: "nowrap",
-                                justifyContent: "center",
-                              }}
-                            >
-                              Add to
-                            </Button>
-                          )}
-                        </Flex>
-                      )}
+                      </Flex>
+                    </span>
                   </span>
                 </div>
               </List.Item>
@@ -2620,6 +2719,26 @@ export default function BoardCard({
             Merge into another bus
           </Button>
         )}
+      {canConfirm &&
+        onRestoreMovedBookings &&
+        !isOutsourced &&
+        a.status !== "COMPLETED" &&
+        a.status !== "CANCELED" &&
+        a.status !== "VERIFYING" &&
+        !isPastTour &&
+        movedOriginGroups.length > 0 && (
+          <Button
+            type="dashed"
+            size="small"
+            block
+            icon={<UndoOutlined />}
+            style={{ marginTop: 8, borderRadius: 8 }}
+            onClick={() => setRestoreMovedModalOpen(true)}
+            title="Take out bookings that were moved in from another bus — undo a merge/move in one step"
+          >
+            Take out moved bookings ({movedBookingCount})
+          </Button>
+        )}
       {canConfirm && (!a.tourReport?.locked || isAdmin) && (
         <Button
           type="dashed"
@@ -2647,14 +2766,21 @@ export default function BoardCard({
         </Button>
       )}
 
+      <BookingInfoDrawer
+        booking={infoBooking}
+        assignment={a}
+        open={Boolean(infoBooking)}
+        onClose={() => setInfoBooking(null)}
+      />
+
       <Modal
         open={mergeModalOpen}
         onCancel={() => setMergeModalOpen(false)}
         footer={null}
         title="Merge this bus into another bus"
-        width={460}
+        width={480}
         style={{ maxWidth: "calc(100vw - 24px)" }}
-        styles={{ body: { maxHeight: "70vh", overflowY: "auto" } }}
+        wrapClassName="merge-bus-modal"
         destroyOnClose
       >
         {(() => {
@@ -2697,12 +2823,21 @@ export default function BoardCard({
                 />
               ) : (
                 <Flex vertical gap={8}>
-                  {targets.map((target) => (
+                  <Text type="secondary" style={{ fontSize: 11 }}>
+                    All buses for this date are listed. Buses that cannot
+                    accept this whole bus are disabled with the reason — scroll
+                    for more.
+                  </Text>
+                  {targets.map((target) => {
+                    const unavailable = target.available === false;
+                    return (
                     <Button
                       key={target.id}
                       block
+                      disabled={unavailable}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (unavailable) return;
                         setMergeModalOpen(false);
                         onMergeBus?.(a.id, target.id);
                       }}
@@ -2711,17 +2846,25 @@ export default function BoardCard({
                         padding: "10px 12px",
                         textAlign: "left",
                         whiteSpace: "normal",
-                        borderColor: target.sameTour
-                          ? "var(--ant-color-border)"
-                          : "#fa8c16",
+                        borderColor: unavailable
+                          ? "var(--ant-color-border-secondary)"
+                          : target.sameTour
+                            ? "var(--ant-color-border)"
+                            : "#fa8c16",
+                        opacity: unavailable ? 0.65 : 1,
                       }}
                     >
                       <Flex justify="space-between" align="center" gap={8} wrap>
                         <Text strong style={{ fontSize: 14 }}>
                           {target.code}
                         </Text>
-                        <Tag color="green" style={{ margin: 0 }}>
-                          {target.freeSeats} seats free
+                        <Tag
+                          color={unavailable ? "default" : "green"}
+                          style={{ margin: 0 }}
+                        >
+                          {unavailable
+                            ? "Unavailable"
+                            : `${target.freeSeats} seats free`}
                         </Tag>
                       </Flex>
                       <Flex
@@ -2734,7 +2877,11 @@ export default function BoardCard({
                           marginTop: 4,
                         }}
                       >
-                        {target.sameTour ? (
+                        {unavailable ? (
+                          <Tag color="red" style={{ margin: 0, fontSize: 10 }}>
+                            {target.reason ?? "Cannot merge into this bus"}
+                          </Tag>
+                        ) : target.sameTour ? (
                           <span>Same tour</span>
                         ) : (
                           <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>
@@ -2744,13 +2891,17 @@ export default function BoardCard({
                         {target.departureTime && (
                           <Tag style={{ margin: 0 }}>{target.departureTime}</Tag>
                         )}
-                        <span>· fits all {sourcePax} pax</span>
+                        {!unavailable && (
+                          <span>· fits all {sourcePax} pax</span>
+                        )}
                       </Flex>
-                      {!target.sameTour && (
+                      {(!target.sameTour || unavailable) && target.tourName && (
                         <div
                           style={{
                             fontSize: 11,
-                            color: "#fa8c16",
+                            color: unavailable
+                              ? "var(--ant-color-text-secondary)"
+                              : "#fa8c16",
                             marginTop: 4,
                             fontWeight: 600,
                             whiteSpace: "normal",
@@ -2760,12 +2911,84 @@ export default function BoardCard({
                         </div>
                       )}
                     </Button>
-                  ))}
+                    );
+                  })}
                 </Flex>
               )}
             </Flex>
           );
         })()}
+      </Modal>
+
+      <Modal
+        open={restoreMovedModalOpen}
+        onCancel={() => setRestoreMovedModalOpen(false)}
+        footer={null}
+        title="Take out moved bookings"
+        width={460}
+        style={{ maxWidth: "calc(100vw - 24px)" }}
+        styles={{ body: { maxHeight: "70vh", overflowY: "auto" } }}
+        destroyOnClose
+      >
+        <Flex vertical gap={12}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            Move all bookings that came from the same bus back together into
+            their own bus. If the original bus still exists they go back to it;
+            otherwise a bus is recreated with the same code when available.
+          </Text>
+          {movedOriginGroups.map((group) => (
+            <div
+              key={group.key}
+              style={{
+                padding: "10px 12px",
+                borderRadius: 8,
+                border: "1px solid var(--ant-color-border-secondary)",
+                background: "var(--ant-color-fill-tertiary)",
+              }}
+            >
+              <Flex justify="space-between" align="center" gap={8} wrap>
+                <div>
+                  <Text strong>{group.code}</Text>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--ant-color-text-secondary)",
+                      marginTop: 2,
+                    }}
+                  >
+                    {group.bookings} booking(s) · {group.pax} pax
+                  </div>
+                </div>
+                <Button
+                  type="primary"
+                  size="small"
+                  onClick={() => {
+                    setRestoreMovedModalOpen(false);
+                    onRestoreMovedBookings?.(
+                      a.id,
+                      group.code,
+                      group.batchId ?? undefined,
+                    );
+                  }}
+                >
+                  Take out all
+                </Button>
+              </Flex>
+              {group.tours.size > 0 && (
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: "var(--ant-color-text-secondary)",
+                    marginTop: 6,
+                    whiteSpace: "normal",
+                  }}
+                >
+                  {[...group.tours].join(", ")}
+                </div>
+              )}
+            </div>
+          ))}
+        </Flex>
       </Modal>
 
       <Modal

@@ -482,24 +482,18 @@ export class BookingService {
     if (!target) return null;
 
     const tours = await this.prisma.tour.findMany({
-      select: { id: true, name: true, type: true, aliases: true },
+      select: { id: true, name: true, type: true },
     });
 
     let best: { id: string; name: string; type: TourType } | null = null;
     let bestScore = 0;
     for (const tour of tours) {
-      // Match both the canonical name and any admin-provided translated /
-      // alternative OTA product names (e.g. Chinese Viator localization).
-      let score = 0;
-      for (const candidateName of [tour.name, ...(tour.aliases ?? [])]) {
-        const norm = normalizeTourName(candidateName);
-        if (!norm) continue;
-        let candidateScore = tokenOverlap(norm, target);
-        if (norm === target) candidateScore = 1;
-        else if (norm.includes(target) || target.includes(norm))
-          candidateScore = Math.max(candidateScore, 0.85);
-        score = Math.max(score, candidateScore);
-      }
+      const norm = normalizeTourName(tour.name);
+      if (!norm) continue;
+      let score = tokenOverlap(norm, target);
+      if (norm === target) score = 1;
+      else if (norm.includes(target) || target.includes(norm))
+        score = Math.max(score, 0.85);
       if (tourType && tour.type === tourType) score += 0.05;
       if (score > bestScore) {
         bestScore = score;
@@ -560,6 +554,8 @@ export class BookingService {
       unpaid,
       tourId,
       assignmentId,
+      startDate,
+      endDate,
     } = query;
     const where: any = {};
     if (unpaid) {
@@ -574,6 +570,20 @@ export class BookingService {
     if (payment) where.payment = payment;
     if (tourId) where.tourId = tourId;
     if (assignmentId) where.assignmentId = assignmentId;
+    if (startDate || endDate) {
+      // Booking dates are stored as HCM calendar dates; use HCM day bounds so
+      // both legacy UTC-midnight and +07:00-midnight timestamps are included.
+      const range: { gte?: Date; lt?: Date } = {};
+      if (startDate) {
+        range.gte = new Date(`${startDate}T00:00:00.000+07:00`);
+      }
+      if (endDate) {
+        const end = new Date(`${endDate}T00:00:00.000+07:00`);
+        end.setUTCDate(end.getUTCDate() + 1);
+        range.lt = end;
+      }
+      where.startingDate = range;
+    }
     if (actor.role !== RoleType.ADMIN) {
       where.assignment = {
         OR: [{ driverId: actor.id }, { guideId: actor.id }],

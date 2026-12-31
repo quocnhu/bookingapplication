@@ -157,6 +157,11 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 .board-bk-grid {
   min-width: 420px;
 }
+/* Desktop: INFO and ACTION are two separate grid columns. Mobile turns this
+   wrapper back into one flex row so the responsive layout stays unchanged. */
+.board-bk-info-action {
+  display: contents;
+}
 
 .board-card-regional-tour {
   max-width: 100%;
@@ -287,8 +292,152 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 .assignment-readiness-mobile,
 .dispatch-board-mode-label,
-.provider-requests-mobile-list {
+.provider-requests-mobile-list,
+.crew-avail-mobile-controls,
+.crew-avail-mobile-list {
   display: none;
+}
+
+/* Booking info sidebar opened from the Dispatch Board booking row */
+.booking-info-drawer .ant-drawer-body {
+  padding: 16px;
+}
+.booking-info-drawer .ant-descriptions-item-label {
+  width: 112px;
+  white-space: nowrap;
+}
+.booking-info-drawer .ant-descriptions-item-content {
+  word-break: break-word;
+}
+@media (max-width: 767px) {
+  .booking-info-drawer .ant-drawer-content-wrapper {
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+  .booking-info-drawer .ant-drawer-header {
+    padding: 12px 14px;
+  }
+  .booking-info-drawer .ant-drawer-body {
+    padding: 12px;
+  }
+  .booking-info-drawer .ant-descriptions-item-label {
+    width: 92px;
+    white-space: normal;
+    font-size: 12px;
+  }
+  .booking-info-drawer .ant-descriptions-item-content {
+    font-size: 12px;
+  }
+}
+
+/* Crew availability: mobile-friendly cards instead of the wide calendar table */
+@media (max-width: 767px) {
+  .crew-availability-drawer .ant-drawer-content-wrapper {
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+  .crew-availability-drawer .ant-drawer-header {
+    padding: 12px 14px;
+  }
+  .crew-availability-drawer .ant-drawer-title {
+    font-size: 15px;
+  }
+  .crew-availability-drawer .ant-drawer-body {
+    padding: 12px !important;
+  }
+  .crew-availability-drawer .crew-avail-extra {
+    display: none !important;
+  }
+  .crew-avail-mobile-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .crew-avail-role-row {
+    justify-content: stretch !important;
+  }
+  .crew-avail-role-row .ant-segmented {
+    width: 100%;
+  }
+  .crew-avail-role-row .ant-segmented-group {
+    display: flex;
+  }
+  .crew-avail-role-row .ant-segmented-item {
+    flex: 1;
+    text-align: center;
+  }
+  .crew-avail-filter-row {
+    margin-bottom: 12px !important;
+  }
+  .crew-avail-filter-row .ant-select {
+    width: 100% !important;
+  }
+  .crew-avail-desktop-table {
+    display: none;
+  }
+  .crew-avail-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .crew-avail-mobile-card {
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: 12px;
+    padding: 10px 12px;
+    background: var(--ant-color-bg-container);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .crew-avail-mobile-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .crew-avail-days-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 0 2px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  .crew-avail-day-tile {
+    flex: 0 0 76px;
+    min-height: 62px;
+    border-radius: 8px;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    scroll-snap-align: start;
+  }
+  .crew-avail-day-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ant-color-text);
+    text-align: center;
+  }
+  .crew-avail-day-week {
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--ant-color-text-secondary);
+  }
+  .crew-avail-day-state {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
 }
 @media (min-width: 992px) {
   .board-bk-grid {
@@ -627,16 +776,22 @@ html.dark ::-webkit-scrollbar-thumb:hover {
     gap: 2px !important;
     align-items: flex-start !important;
   }
-  .board-bk-info {
+  .board-bk-info-action {
+    display: inline-flex !important;
     grid-area: info;
-    justify-self: stretch !important;
-    align-self: center !important;
-    width: 100% !important;
-    flex-direction: row !important;
-    justify-content: flex-end !important;
-    gap: 6px !important;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    gap: 6px;
     padding-top: 2px;
     border-top: 1px dashed var(--ant-color-border-secondary);
+  }
+  .board-bk-info,
+  .board-bk-action {
+    width: auto !important;
+    flex: 0 0 auto;
+    padding-top: 0 !important;
+    border-top: none !important;
   }
 
   .board-bk-actions {
@@ -713,7 +868,8 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   .board-bk-index::before,
   .board-bk-customer::before,
   .board-bk-pickup::before,
-  .board-bk-info::before {
+  .board-bk-info::before,
+  .board-bk-action::before {
     display: none;
   }
   .board-bk-customer .ant-typography,
@@ -742,6 +898,26 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 .ant-modal-content {
   max-height: calc(100vh - 48px);
   overflow-y: auto;
+}
+
+/* Merge-bus modal: one scroll container only (body scrolls, header fixed).
+   Avoids the nested scroll / scroll-chaining bug when there are many buses. */
+.merge-bus-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden !important;
+}
+.merge-bus-modal .ant-modal-header {
+  flex: 0 0 auto;
+}
+.merge-bus-modal .ant-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 8px;
 }
 
 /* Compact stat rows, typography and paddings on phones */

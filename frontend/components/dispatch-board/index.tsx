@@ -197,12 +197,12 @@ export default function DispatchBoard({
   const [finishing, setFinishing] = useState<BoardItem | null>(null);
   const [verifyTarget, setVerifyTarget] = useState<BoardItem | null>(null);
   const [filterDate, setFilterDate] = useState<Dayjs>(() => dayjs().add(7, "hour").startOf("day"));
-  const [tourFilter, setTourFilter] = useState<string | null>(null);
+  const [tourFilter, setTourFilter] = useState<string[]>([]);
   const [timeFilter, setTimeFilter] = useState<string | null>(null);
   const [regionFilter, setRegionFilter] = useState<string | null>(null);
   const [regionsOpen, setRegionsOpen] = useState(false);
   useEffect(() => {
-    setTourFilter(null);
+    setTourFilter([]);
     setTimeFilter(null);
     setRegionFilter(null);
   }, [filterDate]);
@@ -1004,49 +1004,23 @@ export default function DispatchBoard({
       source.tourType ?? sourceBookings[0]?.tourType ?? null;
     const sourceDay = source.startDate ? hcmDateKey(source.startDate) : null;
     const targets: MoveTargetOption[] = boardData
-      .filter((target) => {
-        if (target.id === source.id) return false;
-        if (target.status !== "PENDING" && target.status !== "DISPATCHED") {
-          return false;
-        }
-        const targetType =
-          target.tourType ?? target.bookings?.[0]?.tourType ?? null;
-        if (sourceType && targetType && targetType !== sourceType) return false;
-        if (
-          sourceDay &&
-          target.startDate &&
-          hcmDateKey(target.startDate) !== sourceDay
-        ) {
-          return false;
-        }
-        const slots = new Set(
-          (target.bookings ?? [])
-            .map((x) => normalizeSlot(x.departureTime))
-            .filter(Boolean),
-        );
-        if (slots.size > 1) return false;
-        if (slots.size === 1) {
-          if (
-            sourceBookings.some((b) => {
-              const slot = normalizeSlot(b.departureTime);
-              return !slot || !slots.has(slot);
-            })
-          ) {
-            return false;
-          }
-        }
-        const cap = Math.min(Number(target.vehicle?.capacity ?? 12) || 12, 12);
-        const used = (target.bookings ?? []).reduce(
-          (sum, x) => sum + (x.totalPax ?? 0),
-          0,
-        );
-        return used + sourcePax <= cap;
-      })
+      .filter((target) => target.id !== source.id)
+      .filter(
+        (target) =>
+          !sourceDay ||
+          !target.startDate ||
+          hcmDateKey(target.startDate) === sourceDay,
+      )
       .map((target) => {
         const cap = Math.min(Number(target.vehicle?.capacity ?? 12) || 12, 12);
         const used = (target.bookings ?? []).reduce(
           (sum, x) => sum + (x.totalPax ?? 0),
           0,
+        );
+        const slots = new Set(
+          (target.bookings ?? [])
+            .map((x) => normalizeSlot(x.departureTime))
+            .filter(Boolean),
         );
         const slot =
           (target.bookings ?? [])
@@ -1054,20 +1028,55 @@ export default function DispatchBoard({
             .find(Boolean) ?? null;
         const targetTour =
           target.tourName ?? target.bookings?.[0]?.tourName ?? "";
+        const targetType =
+          target.tourType ?? target.bookings?.[0]?.tourType ?? null;
         const sameTour =
           Boolean(targetTour) &&
           sourceTours.size > 0 &&
           [...sourceTours].every((t) => t === targetTour);
+        let reason: string | null = null;
+        if (
+          target.status !== "PENDING" &&
+          target.status !== "DISPATCHED"
+        ) {
+          reason = `Bus is ${target.status}`;
+        } else if (
+          sourceType &&
+          targetType &&
+          targetType !== sourceType
+        ) {
+          reason = `Different tour type (${String(targetType).replace("_", " ")})`;
+        } else if (slots.size > 1) {
+          reason = "Bus has mixed departure times";
+        } else if (
+          slots.size === 1 &&
+          sourceBookings.some((b) => {
+            const s = normalizeSlot(b.departureTime);
+            return !s || !slots.has(s);
+          })
+        ) {
+          reason = `Different departure time${slot ? ` (${slot})` : ""}`;
+        } else if (used + sourcePax > cap) {
+          const free = Math.max(0, cap - used);
+          reason = `Only ${free} seats free — needs ${sourcePax} pax`;
+        }
         return {
           id: target.id,
           code: target.code ?? target.id,
           tourName: targetTour,
           sameTour,
           departureTime: slot,
-          freeSeats: cap - used,
+          freeSeats: Math.max(0, cap - used),
+          available: !reason,
+          reason,
         };
       });
-    return targets.sort((a, b) => Number(b.sameTour) - Number(a.sameTour));
+    return targets.sort(
+      (a, b) =>
+        Number(b.available ?? true) - Number(a.available ?? true) ||
+        Number(b.sameTour) - Number(a.sameTour) ||
+        (a.code ?? "").localeCompare(b.code ?? ""),
+    );
   };
 
   /** Merge all bookings of one bus into another bus (manual). */
@@ -1146,6 +1155,38 @@ export default function DispatchBoard({
     }
   };
 
+  /** Undo a merge/move: take out all bookings that came from one source bus. */
+  const restoreMovedBookings = async (
+    targetId: string,
+    sourceCode: string,
+    batchId?: string,
+  ) => {
+    if (!targetId || !sourceCode || !canUpdateAssignment) return;
+    message.loading({
+      content: `Taking out bookings from ${sourceCode}…`,
+      key: "restore-moved",
+    });
+    try {
+      const { data } = await api.post(`/assignments/${targetId}/restore-moved`, {
+        sourceCode,
+        ...(batchId ? { batchId } : {}),
+      });
+      const count = data?.bookings?.length ?? 0;
+      message.success({
+        content: `Restored ${data?.code ?? sourceCode}${count ? ` (${count} booking${count === 1 ? "" : "s"})` : ""}`,
+        key: "restore-moved",
+      });
+      loadBoard(true);
+      onChanged?.();
+    } catch (e) {
+      message.error({
+        content: getErrorMessage(e, "Could not take out moved bookings"),
+        key: "restore-moved",
+      });
+      loadBoard(true);
+    }
+  };
+
   /** Manually split one booking out of its current bus into a new bus. */
   const splitBookingToNewBus = async (bookingId: string) => {
     if (!bookingId || !canUpdateAssignment) return;
@@ -1196,21 +1237,21 @@ export default function DispatchBoard({
   }, [filtered]);
 
   useEffect(() => {
-    if (tourFilter && !tourOptions.some((tour) => tour.name === tourFilter)) {
-      setTourFilter(null);
-    }
+    if (tourFilter.length === 0) return;
+    const available = new Set(tourOptions.map((tour) => tour.name));
+    setTourFilter((prev) => {
+      const next = prev.filter((name) => available.has(name));
+      return next.length === prev.length ? prev : next;
+    });
   }, [tourFilter, tourOptions]);
 
-  const tourFiltered = useMemo(
-    () =>
-      tourFilter
-        ? filtered.filter(
-            (a) =>
-              ((a.tourName ?? "").trim() || "Untitled tour") === tourFilter,
-          )
-        : filtered,
-    [filtered, tourFilter],
-  );
+  const tourFiltered = useMemo(() => {
+    if (tourFilter.length === 0) return filtered;
+    const selected = new Set(tourFilter);
+    return filtered.filter((a) =>
+      selected.has((a.tourName ?? "").trim() || "Untitled tour"),
+    );
+  }, [filtered, tourFilter]);
 
   // Time filter buttons: departure slots present for the selected date/tour.
   const timeOptions = useMemo(() => {
@@ -1724,6 +1765,9 @@ export default function DispatchBoard({
     getMoveTargets: canUpdateAssignment ? getMoveTargets : undefined,
     getMergeTargets: canUpdateAssignment ? getMergeTargets : undefined,
     onMergeBus: canUpdateAssignment ? mergeBusInto : undefined,
+    onRestoreMovedBookings: canUpdateAssignment
+      ? restoreMovedBookings
+      : undefined,
     onVerify: openVerify,
     onReject: openReject,
     onAdditions: setAdditionsTarget,
@@ -2108,13 +2152,13 @@ export default function DispatchBoard({
                     <Button
                       size="small"
                       shape="round"
-                      type={tourFilter === null ? "primary" : "default"}
-                      onClick={() => setTourFilter(null)}
+                      type={tourFilter.length === 0 ? "primary" : "default"}
+                      onClick={() => setTourFilter([])}
                     >
                       All tours ({filtered.length})
                     </Button>
                     {tourOptions.map((tour) => {
-                      const active = tourFilter === tour.name;
+                      const active = tourFilter.includes(tour.name);
                       const tourColor = tourFilterColor(tour.name);
                       return (
                         <Tooltip key={tour.name} title={tour.name}>
@@ -2123,7 +2167,11 @@ export default function DispatchBoard({
                             shape="round"
                             type={active ? "primary" : "default"}
                             onClick={() =>
-                              setTourFilter(active ? null : tour.name)
+                              setTourFilter((prev) =>
+                                prev.includes(tour.name)
+                                  ? prev.filter((name) => name !== tour.name)
+                                  : [...prev, tour.name],
+                              )
                             }
                             style={{
                               maxWidth: "min(340px, 100%)",
@@ -2131,6 +2179,7 @@ export default function DispatchBoard({
                               minHeight: 24,
                               paddingTop: 2,
                               paddingBottom: 2,
+                              overflow: "hidden",
                               ...(active
                                 ? {
                                     background: tourColor,
@@ -2148,21 +2197,11 @@ export default function DispatchBoard({
                               style={{
                                 display: "inline-flex",
                                 alignItems: "center",
-                                gap: 5,
-                                maxWidth: "min(280px, 55vw)",
-                                verticalAlign: "bottom",
+                                gap: 4,
+                                minWidth: 0,
+                                maxWidth: "100%",
                               }}
                             >
-                              <span
-                                style={{
-                                  width: 8,
-                                  height: 8,
-                                  borderRadius: "50%",
-                                  background: active ? "#fff" : tourColor,
-                                  display: "inline-block",
-                                  flexShrink: 0,
-                                }}
-                              />
                               <span
                                 style={{
                                   overflow: "hidden",
@@ -2173,8 +2212,10 @@ export default function DispatchBoard({
                               >
                                 {tour.name}
                               </span>
-                            </span>{" "}
-                            ({tour.count})
+                              <span style={{ flexShrink: 0 }}>
+                                ({tour.count})
+                              </span>
+                            </span>
                           </Button>
                         </Tooltip>
                       );
