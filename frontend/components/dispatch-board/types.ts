@@ -32,6 +32,8 @@ export interface BookingItem {
 export interface MoveTargetOption {
   id: string;
   code: string;
+  tourName: string;
+  sameTour: boolean;
   departureTime?: string | null;
   freeSeats: number;
 }
@@ -229,6 +231,29 @@ export function assignmentStatusLabel(status?: string | null): string {
   // Backward-compatible with any cached payload from before REGIONAL.
   if (status === "WAITING_LIST" || status === "REGIONAL") return "REGIONAL";
   return status.replace(/_/g, " ");
+}
+
+/** Stable colour per tour name, used when a bus has bookings from mixed tours. */
+export const TOUR_COLOR_PALETTE = [
+  "#1677ff",
+  "#fa8c16",
+  "#13c2c2",
+  "#722ed1",
+  "#eb2f96",
+  "#52c41a",
+  "#faad14",
+  "#2f54eb",
+  "#a0d911",
+  "#f5222d",
+];
+
+export function tourColor(tourName?: string | null): string {
+  const value = String(tourName ?? "");
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+  return TOUR_COLOR_PALETTE[Math.abs(hash) % TOUR_COLOR_PALETTE.length];
 }
 
 /** Highlight colours for departure slots (shared by bus badge + time filter). */

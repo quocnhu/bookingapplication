@@ -336,6 +336,7 @@ export class AssignmentsController {
       bookingId,
       dto.toAssignmentId,
       actor,
+      dto.allowDifferentTour === true,
     );
   }
 

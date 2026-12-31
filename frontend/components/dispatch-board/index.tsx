@@ -766,6 +766,7 @@ export default function DispatchBoard({
     toAssignmentId: string,
     beforeBookingId?: string | null,
     position: "before" | "after" = "before",
+    options?: { allowDifferentTour?: boolean },
   ) => {
     const source = boardData.find((a) =>
       a.bookings?.some((b) => b.id === bookingId),
@@ -793,18 +794,38 @@ export default function DispatchBoard({
     if (
       sourceTourName &&
       targetTourName &&
-      sourceTourName !== targetTourName
+      sourceTourName !== targetTourName &&
+      !options?.allowDifferentTour
     ) {
-      message.error(
-        `They are not the same tour — you cannot put them in the same bus. (${sourceTourName} ≠ ${targetTourName})`,
-      );
-      loadBoard(true);
+      Modal.confirm({
+        title: "Move booking to a different tour?",
+        content: (
+          <div style={{ fontSize: 13 }}>
+            <p style={{ marginBottom: 8 }}>
+              Booking <strong>{booking?.bookingRef ?? bookingId}</strong> is
+              for <strong>{sourceTourName}</strong>, but bus{" "}
+              <strong>{target.code ?? target.id}</strong> is for{" "}
+              <strong>{targetTourName}</strong>.
+            </p>
+            <p style={{ marginBottom: 0 }}>
+              Different tours are only merged manually. Continue anyway?
+            </p>
+          </div>
+        ),
+        okText: "Move anyway",
+        okButtonProps: { danger: true },
+        cancelText: "Cancel",
+        onOk: () =>
+          moveBooking(bookingId, toAssignmentId, beforeBookingId, position, {
+            allowDifferentTour: true,
+          }),
+      });
       return;
     }
-    // Check if booking's tour matches target assignment's tour
+    // Tour type mismatch stays blocked (Group vs Private bus).
     if (booking?.tourType && target.tourType && booking.tourType !== target.tourType) {
       message.error(
-        `They are not the same tour — you cannot put them in the same bus. (${booking.tourType} ≠ ${target.tourType})`,
+        `Cannot move booking to a bus with a different tour type. (${booking.tourType} ≠ ${target.tourType})`,
       );
       loadBoard(true);
       return;
@@ -856,7 +877,10 @@ export default function DispatchBoard({
       } else {
         await api.put(
           `/assignments/${source.id}/bookings/${bookingId}/move`,
-          { toAssignmentId },
+          {
+            toAssignmentId,
+            allowDifferentTour: options?.allowDifferentTour === true,
+          },
         );
         const updated = await api
           .get(`/assignments/${toAssignmentId}`)
@@ -898,15 +922,12 @@ export default function DispatchBoard({
     const sourceDay = source.startDate ? hcmDateKey(source.startDate) : null;
     const bookingSlot = normalizeSlot(booking.departureTime);
     const bookingPax = Number(booking.totalPax ?? 0);
-    return boardData
+    const targets: MoveTargetOption[] = boardData
       .filter((target) => {
         if (target.id === source.id) return false;
         if (target.status !== "PENDING" && target.status !== "DISPATCHED") {
           return false;
         }
-        const targetTour =
-          target.tourName ?? target.bookings?.[0]?.tourName ?? null;
-        if (sourceTour && targetTour && targetTour !== sourceTour) return false;
         const targetType =
           target.tourType ?? target.bookings?.[0]?.tourType ?? null;
         if (sourceType && targetType && targetType !== sourceType) return false;
@@ -943,13 +964,21 @@ export default function DispatchBoard({
           (target.bookings ?? [])
             .map((x) => normalizeSlot(x.departureTime))
             .find(Boolean) ?? null;
+        const targetTour =
+          target.tourName ?? target.bookings?.[0]?.tourName ?? "";
         return {
           id: target.id,
           code: target.code ?? target.id,
+          tourName: targetTour,
+          sameTour: !sourceTour || !targetTour || sourceTour === targetTour,
           departureTime: slot,
           freeSeats: cap - used,
         };
       });
+    // Same-tour buses first; other tours remain available via manual override.
+    return targets.sort(
+      (a, b) => Number(b.sameTour) - Number(a.sameTour),
+    );
   };
 
   /** Manually split one booking out of its current bus into a new bus. */

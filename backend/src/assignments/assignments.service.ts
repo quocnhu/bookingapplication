@@ -2992,6 +2992,7 @@ export class AssignmentsService {
     bookingId: string,
     toAssignmentId: string,
     actor?: AuthenticatedUser,
+    allowDifferentTour = false,
   ) {
     const [fromAssignment, toAssignment] = await Promise.all([
       this.findOne(fromAssignmentId),
@@ -3024,7 +3025,8 @@ export class AssignmentsService {
     if (
       bookingTourName &&
       toAssignment?.tourName &&
-      bookingTourName !== toAssignment.tourName
+      bookingTourName !== toAssignment.tourName &&
+      !allowDifferentTour
     ) {
       throw new BadRequestException(
         `They are not the same tour — you cannot put them in the same bus. Booking tour: ${bookingTourName}, Target bus tour: ${toAssignment.tourName}`,

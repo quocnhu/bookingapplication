@@ -61,6 +61,7 @@ import {
   LEAVE_COLOR,
   assignmentStatusLabel,
   timeSlotColor,
+  tourColor,
 } from "./types";
 import {
   driverSourceLabel,
@@ -1006,6 +1007,14 @@ export default function BoardCard({
   const currentDriverSource = driverSourceLabel(a.driver, a.provider);
 
   const activeBookings = a.bookings?.filter((b) => b.status !== "CANCELED") ?? [];
+  const busTourNames = Array.from(
+    new Set(
+      activeBookings
+        .map((b) => b.tourName ?? a.tourName)
+        .filter((name): name is string => Boolean(name)),
+    ),
+  );
+  const mixedTours = busTourNames.length > 1;
 
   const providerStatus = ((): ReactNode => {
     if (isOutsourced) {
@@ -1307,21 +1316,46 @@ export default function BoardCard({
             padding: "2px 10px",
           }}
         >
-          <Text
-            strong
-            style={{
-              display: "block",
-              fontSize: 14,
-              lineHeight: 1.3,
-              whiteSpace: "normal",
-              overflow: "visible",
-              textOverflow: "clip",
-              overflowWrap: "anywhere",
-              wordBreak: "break-word",
-            }}
-          >
-            {a.tourName}
-          </Text>
+          {mixedTours ? (
+            <Flex wrap gap={4}>
+              {busTourNames.map((name) => {
+                const color = tourColor(name);
+                return (
+                  <Tag
+                    key={name}
+                    style={{
+                      margin: 0,
+                      color,
+                      background: `${color}18`,
+                      borderColor: `${color}66`,
+                      fontWeight: 700,
+                      fontSize: 11,
+                      whiteSpace: "normal",
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {name}
+                  </Tag>
+                );
+              })}
+            </Flex>
+          ) : (
+            <Text
+              strong
+              style={{
+                display: "block",
+                fontSize: 14,
+                lineHeight: 1.3,
+                whiteSpace: "normal",
+                overflow: "visible",
+                textOverflow: "clip",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+              }}
+            >
+              {a.tourName}
+            </Text>
+          )}
         </span>
         {isToday && (
           <Tag
@@ -1739,6 +1773,8 @@ export default function BoardCard({
                 b.movedFromBusCode ||
                 b.movedFromBus?.vehicle?.plateNumber ||
                 null;
+              const rowTourName = b.tourName ?? a.tourName ?? "";
+              const rowTourColor = tourColor(rowTourName);
               const isMoved = !!fromLabel;
               const isRegionalPlacement = Boolean(
                 b.regionalBooking && fromLabel,
@@ -1957,6 +1993,28 @@ export default function BoardCard({
                     >
                       {b.customerName ?? "no name"}
                     </Text>
+                    {mixedTours && (
+                      <Tag
+                        title={`Tour: ${rowTourName}`}
+                        style={{
+                          margin: 0,
+                          maxWidth: "100%",
+                          fontSize: 9,
+                          lineHeight: "16px",
+                          padding: "0 4px",
+                          width: "fit-content",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          color: rowTourColor,
+                          background: `${rowTourColor}14`,
+                          borderColor: `${rowTourColor}66`,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {rowTourName}
+                      </Tag>
+                    )}
                     {b.regionalBooking && (
                       <Tag
                         color="orange"
@@ -2627,7 +2685,9 @@ export default function BoardCard({
                         padding: "10px 12px",
                         textAlign: "left",
                         whiteSpace: "normal",
-                        borderColor: "var(--ant-color-border)",
+                        borderColor: target.sameTour
+                          ? "var(--ant-color-border)"
+                          : "#fa8c16",
                       }}
                     >
                       <Flex
@@ -2653,7 +2713,16 @@ export default function BoardCard({
                           marginTop: 4,
                         }}
                       >
-                        <span>Same tour</span>
+                        {target.sameTour ? (
+                          <span>Same tour</span>
+                        ) : (
+                          <Tag
+                            color="orange"
+                            style={{ margin: 0, fontSize: 10 }}
+                          >
+                            Different tour — confirm
+                          </Tag>
+                        )}
                         {target.departureTime && (
                           <Tag style={{ margin: 0 }}>
                             {target.departureTime}
@@ -2661,6 +2730,19 @@ export default function BoardCard({
                         )}
                         <span>· enough seats for {booking.totalPax ?? 0} pax</span>
                       </Flex>
+                      {!target.sameTour && (
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: "#fa8c16",
+                            marginTop: 4,
+                            fontWeight: 600,
+                            whiteSpace: "normal",
+                          }}
+                        >
+                          {target.tourName}
+                        </div>
+                      )}
                     </Button>
                   ))}
                 </Flex>

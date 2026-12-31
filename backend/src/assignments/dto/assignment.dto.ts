@@ -215,6 +215,12 @@ export class ReorderBookingsDto {
 export class MoveBookingDto {
   @IsString()
   toAssignmentId: string;
+
+  // Manual override: allow moving a booking to a bus of another tour after
+  // the UI has shown a confirmation warning.
+  @IsOptional()
+  @IsBoolean()
+  allowDifferentTour?: boolean;
 }
 
 export class QueryAssignmentDto extends PaginationDto {
