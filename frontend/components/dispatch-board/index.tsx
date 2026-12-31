@@ -981,6 +981,171 @@ export default function DispatchBoard({
     );
   };
 
+  /**
+   * Buses that can receive ALL bookings from this source bus: same date, tour
+   * type, departure time, and enough free seats for the whole source pax.
+   * Different-tour targets are kept and require manual confirmation.
+   */
+  const getMergeTargets = (source: BoardItem): MoveTargetOption[] => {
+    const sourceBookings = (source.bookings ?? []).filter(
+      (b) => b.status !== "CANCELED",
+    );
+    if (sourceBookings.length === 0) return [];
+    const sourcePax = sourceBookings.reduce(
+      (sum, b) => sum + (b.totalPax ?? 0),
+      0,
+    );
+    const sourceTours = new Set(
+      sourceBookings
+        .map((b) => b.tourName ?? source.tourName)
+        .filter(Boolean),
+    );
+    const sourceType =
+      source.tourType ?? sourceBookings[0]?.tourType ?? null;
+    const sourceDay = source.startDate ? hcmDateKey(source.startDate) : null;
+    const targets: MoveTargetOption[] = boardData
+      .filter((target) => {
+        if (target.id === source.id) return false;
+        if (target.status !== "PENDING" && target.status !== "DISPATCHED") {
+          return false;
+        }
+        const targetType =
+          target.tourType ?? target.bookings?.[0]?.tourType ?? null;
+        if (sourceType && targetType && targetType !== sourceType) return false;
+        if (
+          sourceDay &&
+          target.startDate &&
+          hcmDateKey(target.startDate) !== sourceDay
+        ) {
+          return false;
+        }
+        const slots = new Set(
+          (target.bookings ?? [])
+            .map((x) => normalizeSlot(x.departureTime))
+            .filter(Boolean),
+        );
+        if (slots.size > 1) return false;
+        if (slots.size === 1) {
+          if (
+            sourceBookings.some((b) => {
+              const slot = normalizeSlot(b.departureTime);
+              return !slot || !slots.has(slot);
+            })
+          ) {
+            return false;
+          }
+        }
+        const cap = Math.min(Number(target.vehicle?.capacity ?? 12) || 12, 12);
+        const used = (target.bookings ?? []).reduce(
+          (sum, x) => sum + (x.totalPax ?? 0),
+          0,
+        );
+        return used + sourcePax <= cap;
+      })
+      .map((target) => {
+        const cap = Math.min(Number(target.vehicle?.capacity ?? 12) || 12, 12);
+        const used = (target.bookings ?? []).reduce(
+          (sum, x) => sum + (x.totalPax ?? 0),
+          0,
+        );
+        const slot =
+          (target.bookings ?? [])
+            .map((x) => normalizeSlot(x.departureTime))
+            .find(Boolean) ?? null;
+        const targetTour =
+          target.tourName ?? target.bookings?.[0]?.tourName ?? "";
+        const sameTour =
+          Boolean(targetTour) &&
+          sourceTours.size > 0 &&
+          [...sourceTours].every((t) => t === targetTour);
+        return {
+          id: target.id,
+          code: target.code ?? target.id,
+          tourName: targetTour,
+          sameTour,
+          departureTime: slot,
+          freeSeats: cap - used,
+        };
+      });
+    return targets.sort((a, b) => Number(b.sameTour) - Number(a.sameTour));
+  };
+
+  /** Merge all bookings of one bus into another bus (manual). */
+  const mergeBusInto = async (
+    sourceId: string,
+    targetId: string,
+    options?: { allowDifferentTour?: boolean },
+  ) => {
+    const source = boardData.find((a) => a.id === sourceId);
+    const target = boardData.find((a) => a.id === targetId);
+    if (!source || !target) {
+      message.error("That bus is no longer on the board — refresh and retry");
+      loadBoard(true);
+      return;
+    }
+    const sourceBookings = (source.bookings ?? []).filter(
+      (b) => b.status !== "CANCELED",
+    );
+    const targetTour =
+      target.tourName ?? target.bookings?.[0]?.tourName ?? null;
+    const sourceTours = [
+      ...new Set(
+        sourceBookings
+          .map((b) => b.tourName ?? source.tourName)
+          .filter(Boolean),
+      ),
+    ];
+    const hasDifferentTour =
+      !!targetTour &&
+      sourceTours.some((name) => name && name !== targetTour);
+    if (hasDifferentTour && !options?.allowDifferentTour) {
+      Modal.confirm({
+        title: "Merge buses with different tours?",
+        content: (
+          <div style={{ fontSize: 13 }}>
+            <p style={{ marginBottom: 8 }}>
+              Bus <strong>{source.code ?? source.id}</strong> has tour(s):{" "}
+              <strong>{sourceTours.join(", ")}</strong>.
+            </p>
+            <p style={{ marginBottom: 8 }}>
+              Target bus <strong>{target.code ?? target.id}</strong> is for:{" "}
+              <strong>{targetTour}</strong>.
+            </p>
+            <p style={{ marginBottom: 0 }}>
+              All bookings will be moved to the target bus and the source bus
+              will be removed if empty. Continue anyway?
+            </p>
+          </div>
+        ),
+        okText: "Merge anyway",
+        okButtonProps: { danger: true },
+        cancelText: "Cancel",
+        onOk: () =>
+          mergeBusInto(sourceId, targetId, { allowDifferentTour: true }),
+      });
+      return;
+    }
+    message.loading({ content: "Merging buses…", key: "merge-bus" });
+    try {
+      const { data } = await api.post(`/assignments/${sourceId}/merge-into`, {
+        targetAssignmentId: targetId,
+        allowDifferentTour: options?.allowDifferentTour === true,
+      });
+      message.success({
+        content: `Merged ${source.code ?? source.id} into ${data?.code ?? target.code ?? target.id}`,
+        key: "merge-bus",
+      });
+      loadBoard(true);
+      onChanged?.();
+    } catch (e) {
+      message.error({
+        content: getErrorMessage(e, "Could not merge buses"),
+        key: "merge-bus",
+      });
+      loadBoard(true);
+    }
+  };
+
   /** Manually split one booking out of its current bus into a new bus. */
   const splitBookingToNewBus = async (bookingId: string) => {
     if (!bookingId || !canUpdateAssignment) return;
@@ -1557,6 +1722,8 @@ export default function DispatchBoard({
     onMoveBooking: moveBooking,
     onCreateNewBus: canUpdateAssignment ? splitBookingToNewBus : undefined,
     getMoveTargets: canUpdateAssignment ? getMoveTargets : undefined,
+    getMergeTargets: canUpdateAssignment ? getMergeTargets : undefined,
+    onMergeBus: canUpdateAssignment ? mergeBusInto : undefined,
     onVerify: openVerify,
     onReject: openReject,
     onAdditions: setAdditionsTarget,

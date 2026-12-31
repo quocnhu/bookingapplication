@@ -51,6 +51,8 @@ function renderItems(props: {
     booking: BookingItem,
     source: BoardItem,
   ) => MoveTargetOption[];
+  getMergeTargets?: (source: BoardItem) => MoveTargetOption[];
+  onMergeBus?: (sourceId: string, targetId: string) => void;
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -95,6 +97,8 @@ function renderItems(props: {
       onMoveBooking={props.onMoveBooking}
       onCreateNewBus={props.onCreateNewBus}
       getMoveTargets={props.getMoveTargets}
+      getMergeTargets={props.getMergeTargets}
+      onMergeBus={props.onMergeBus}
       onTemplate={props.onTemplate}
       onVerify={props.onVerify}
       onReject={props.onReject}
@@ -188,6 +192,8 @@ export default function BoardColumn({
   onMoveBooking,
   onCreateNewBus,
   getMoveTargets,
+  getMergeTargets,
+  onMergeBus,
   onTemplate,
   onVerify,
   onReject,
@@ -229,6 +235,8 @@ export default function BoardColumn({
     booking: BookingItem,
     source: BoardItem,
   ) => MoveTargetOption[];
+  getMergeTargets?: (source: BoardItem) => MoveTargetOption[];
+  onMergeBus?: (sourceId: string, targetId: string) => void;
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -306,6 +314,8 @@ export default function BoardColumn({
           onMoveBooking,
           onCreateNewBus,
           getMoveTargets,
+          getMergeTargets,
+          onMergeBus,
           onTemplate,
           onVerify,
           onReject,

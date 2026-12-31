@@ -38,6 +38,7 @@ import {
   LockOutlined,
   MailOutlined,
   SendOutlined,
+  SwapOutlined,
   UndoOutlined,
   UpOutlined,
   UserOutlined,
@@ -561,6 +562,8 @@ export default function BoardCard({
   onMoveBooking,
   onCreateNewBus,
   getMoveTargets,
+  getMergeTargets,
+  onMergeBus,
   onTemplate,
   onVerify,
   onReject,
@@ -603,6 +606,8 @@ export default function BoardCard({
     booking: BookingItem,
     source: BoardItem,
   ) => MoveTargetOption[];
+  getMergeTargets?: (source: BoardItem) => MoveTargetOption[];
+  onMergeBus?: (sourceId: string, targetId: string) => void;
   onTemplate?: (assignment: BoardItem) => void;
   onVerify?: (assignment: BoardItem) => void;
   onReject?: (assignment: BoardItem) => void;
@@ -651,6 +656,7 @@ export default function BoardCard({
   const [moveTargetBookingId, setMoveTargetBookingId] = useState<string | null>(
     null,
   );
+  const [mergeModalOpen, setMergeModalOpen] = useState(false);
   // The insertion position is shown (above/below the hovered row) instead of
   // highlighting the whole row, which was misleading - it looked like that
   // booking would be replaced. rowId + pos live in one state so they can
@@ -2594,6 +2600,26 @@ export default function BoardCard({
           </Text>
         </div>
       )}
+      {canConfirm &&
+        getMergeTargets &&
+        onMergeBus &&
+        !isOutsourced &&
+        a.status !== "COMPLETED" &&
+        a.status !== "CANCELED" &&
+        a.status !== "VERIFYING" &&
+        !isPastTour &&
+        activeBookings.length > 0 && (
+          <Button
+            type="dashed"
+            size="small"
+            block
+            icon={<SwapOutlined />}
+            style={{ marginTop: 12, borderRadius: 8 }}
+            onClick={() => setMergeModalOpen(true)}
+          >
+            Merge into another bus
+          </Button>
+        )}
       {canConfirm && (!a.tourReport?.locked || isAdmin) && (
         <Button
           type="dashed"
@@ -2620,6 +2646,127 @@ export default function BoardCard({
           Booking details locked — report submitted for verification
         </Button>
       )}
+
+      <Modal
+        open={mergeModalOpen}
+        onCancel={() => setMergeModalOpen(false)}
+        footer={null}
+        title="Merge this bus into another bus"
+        width={460}
+        style={{ maxWidth: "calc(100vw - 24px)" }}
+        styles={{ body: { maxHeight: "70vh", overflowY: "auto" } }}
+        destroyOnClose
+      >
+        {(() => {
+          const sourceBookings = activeBookings;
+          const sourcePax = sourceBookings.reduce(
+            (sum, b) => sum + (b.totalPax ?? 0),
+            0,
+          );
+          const targets = getMergeTargets ? getMergeTargets(a) : [];
+          return (
+            <Flex vertical gap={12}>
+              <div
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  background: "var(--ant-color-fill-tertiary)",
+                  border: "1px solid var(--ant-color-border-secondary)",
+                }}
+              >
+                <Text strong>
+                  {a.code} · {a.tourName}
+                </Text>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--ant-color-text-secondary)",
+                    marginTop: 2,
+                  }}
+                >
+                  {sourceBookings.length} booking(s) · {sourcePax} pax ·{" "}
+                  {a.departureTime || "No departure time"}
+                </div>
+              </div>
+              {targets.length === 0 ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="No bus can accept this whole bus"
+                  description="No other bus has the same date, tour type, departure time, and enough free seats for all bookings on this bus."
+                />
+              ) : (
+                <Flex vertical gap={8}>
+                  {targets.map((target) => (
+                    <Button
+                      key={target.id}
+                      block
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMergeModalOpen(false);
+                        onMergeBus?.(a.id, target.id);
+                      }}
+                      style={{
+                        height: "auto",
+                        padding: "10px 12px",
+                        textAlign: "left",
+                        whiteSpace: "normal",
+                        borderColor: target.sameTour
+                          ? "var(--ant-color-border)"
+                          : "#fa8c16",
+                      }}
+                    >
+                      <Flex justify="space-between" align="center" gap={8} wrap>
+                        <Text strong style={{ fontSize: 14 }}>
+                          {target.code}
+                        </Text>
+                        <Tag color="green" style={{ margin: 0 }}>
+                          {target.freeSeats} seats free
+                        </Tag>
+                      </Flex>
+                      <Flex
+                        gap={6}
+                        wrap
+                        align="center"
+                        style={{
+                          fontSize: 12,
+                          color: "var(--ant-color-text-secondary)",
+                          marginTop: 4,
+                        }}
+                      >
+                        {target.sameTour ? (
+                          <span>Same tour</span>
+                        ) : (
+                          <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>
+                            Different tour — confirm
+                          </Tag>
+                        )}
+                        {target.departureTime && (
+                          <Tag style={{ margin: 0 }}>{target.departureTime}</Tag>
+                        )}
+                        <span>· fits all {sourcePax} pax</span>
+                      </Flex>
+                      {!target.sameTour && (
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: "#fa8c16",
+                            marginTop: 4,
+                            fontWeight: 600,
+                            whiteSpace: "normal",
+                          }}
+                        >
+                          {target.tourName}
+                        </div>
+                      )}
+                    </Button>
+                  ))}
+                </Flex>
+              )}
+            </Flex>
+          );
+        })()}
+      </Modal>
 
       <Modal
         open={moveTargetBookingId != null}

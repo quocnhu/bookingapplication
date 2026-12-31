@@ -58,6 +58,7 @@ import {
   assignmentDeparturePeriod,
   departurePeriod,
   departureSlots,
+  matchesDepartureSlot,
   normalizeDepartureTime,
 } from '@/common/utils/departure-time.util';
 import { NotificationService } from '@/notifications/notification.service';
@@ -2925,6 +2926,188 @@ export class AssignmentsService {
       action: 'split_move_out',
     });
     return this.findOne(newBus.id);
+  }
+
+  /**
+   * Manual bus merge: move every active booking from this bus into another
+   * bus. Same date / departure time / tour type / 12-pax capacity rules still
+   * apply; different tour names need allowDifferentTour (after UI confirm).
+   */
+  async mergeAssignments(
+    sourceId: string,
+    targetId: string,
+    actor?: AuthenticatedUser,
+    allowDifferentTour = false,
+  ) {
+    if (sourceId === targetId) {
+      throw new BadRequestException('Cannot merge a bus into itself');
+    }
+    const [source, target] = await Promise.all([
+      this.findOne(sourceId, actor),
+      this.findOne(targetId),
+    ]);
+    this.assertDetailsUnlocked(source, actor);
+    this.assertDetailsUnlocked(target, actor);
+    if (source.status === AssignmentStatus.COMPLETED) {
+      throw new BadRequestException('Completed bus cannot be merged');
+    }
+    if (source.status === AssignmentStatus.CANCELED) {
+      throw new BadRequestException('Canceled bus cannot be merged');
+    }
+    if (
+      target.status !== AssignmentStatus.PENDING &&
+      target.status !== AssignmentStatus.DISPATCHED
+    ) {
+      throw new BadRequestException('Target bus is not open for changes');
+    }
+    if (source.status !== AssignmentStatus.REGIONAL) {
+      await this.assertNotSealed(
+        source.startDate,
+        'merge bookings',
+        source.status,
+      );
+    }
+    await this.assertNotSealed(
+      target.startDate,
+      'merge bookings',
+      target.status,
+    );
+
+    const sourceBookings = (source.bookings ?? []).filter(
+      (b: any) => b.status !== BookingStatus.CANCELED,
+    );
+    if (sourceBookings.length === 0) {
+      throw new BadRequestException('Source bus has no bookings to merge');
+    }
+    if (
+      this.isOutsourced(source) ||
+      this.isOutsourced(target)
+    ) {
+      throw new BadRequestException(
+        'Outsourced partner buses cannot be merged',
+      );
+    }
+
+    const dayKey = (value: Date | string) =>
+      new Date(value).toISOString().slice(0, 10);
+    if (dayKey(source.startDate) !== dayKey(target.startDate)) {
+      throw new BadRequestException(
+        'Cannot merge buses with different dates',
+      );
+    }
+
+    const targetBookings = target.bookings ?? [];
+    const targetTour =
+      target.tourName ?? targetBookings[0]?.tourName ?? null;
+    const targetTourType = target.tourType ?? null;
+    const sourcePax = sourceBookings.reduce(
+      (sum: number, b: any) => sum + (b.totalPax ?? 0),
+      0,
+    );
+    const targetPax = targetBookings.reduce(
+      (sum: number, b: any) => sum + (b.totalPax ?? 0),
+      0,
+    );
+    const capacity = Math.min(
+      Number(target.vehicle?.capacity ?? 12) || 12,
+      12,
+    );
+    if (targetPax + sourcePax > capacity) {
+      throw new BadRequestException(
+        `Target bus has only ${Math.max(0, capacity - targetPax)} seats free but source bus has ${sourcePax} pax (max ${capacity}/bus).`,
+      );
+    }
+
+    for (const booking of sourceBookings as any[]) {
+      const bookingTour = booking.tour?.name ?? booking.tourName ?? null;
+      if (
+        bookingTour &&
+        targetTour &&
+        bookingTour !== targetTour &&
+        !allowDifferentTour
+      ) {
+        throw new BadRequestException(
+          `Different tours require confirmation: "${bookingTour}" vs "${targetTour}"`,
+        );
+      }
+      if (
+        booking.tourType &&
+        targetTourType &&
+        booking.tourType !== targetTourType
+      ) {
+        throw new BadRequestException(
+          'Cannot merge buses with different tour types',
+        );
+      }
+      if (!matchesDepartureSlot(booking.departureTime, targetBookings)) {
+        throw new BadRequestException(
+          'Cannot merge buses with different departure times',
+        );
+      }
+    }
+
+    let nextSequence =
+      (
+        await this.prisma.booking.aggregate({
+          where: { assignmentId: targetId },
+          _max: { paxSequence: true },
+        })
+      )._max.paxSequence ?? 0;
+
+    const bookingIds = sourceBookings.map((b: any) => b.id as string);
+    await this.prisma.$transaction(
+      sourceBookings.map((booking: any) =>
+        this.prisma.booking.update({
+          where: { id: booking.id },
+          data: {
+            assignmentId: targetId,
+            paxSequence: ++nextSequence,
+            status: BookingStatus.ASSIGNED,
+            movedFromBusId: source.id,
+            movedFromBusCode: source.code ?? null,
+          },
+        }),
+      ),
+    );
+
+    await this.board.refreshSummaryForAssignment(targetId);
+    await this.board.geoSort(targetId);
+    await this.board.refreshSummaryForAssignment(sourceId);
+    await this.board.geoSort(sourceId);
+    await this.board.cleanupAssignmentIfEmpty(sourceId);
+    await this.confirmRegionalBookings(bookingIds);
+
+    for (const booking of sourceBookings as any[]) {
+      await this.notifyMoveBooking(source, target, booking.id);
+    }
+
+    await this.auditService.log({
+      entityType: 'Assignment',
+      entityId: targetId,
+      action: 'MERGE_ASSIGNMENTS',
+      beforeData: {
+        sourceId,
+        sourceCode: source.code,
+        targetId,
+        targetCode: target.code,
+        bookingIds,
+        allowDifferentTour,
+      },
+      afterData: {
+        targetId,
+        bookingIds,
+      },
+      changedBy: actor?.id,
+    });
+    this.gateway.notifyAll('board:refresh', {
+      assignmentId: targetId,
+      action: 'merge_in',
+    });
+    this.gateway.notifyAll('board:refresh', {
+      assignmentId: sourceId,
+      action: 'merge_out',
+    });
+    return this.findOne(targetId);
   }
 
   async removeBooking(

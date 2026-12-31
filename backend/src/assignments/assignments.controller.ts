@@ -25,6 +25,7 @@ import {
   CreateBusFromBookingDto,
   CreateAssignmentDto,
   FinalizeAssignmentDto,
+  MergeAssignmentDto,
   MoveBookingDto,
   QueryAssignmentDto,
   ReorderBookingsDto,
@@ -348,6 +349,22 @@ export class AssignmentsController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.assignmentsService.createBusFromBooking(dto.bookingId, actor);
+  }
+
+  /** Merge all bookings from this bus into another bus. */
+  @Post(':id/merge-into')
+  @Permissions('assignment.update')
+  mergeInto(
+    @Param('id') id: string,
+    @Body() dto: MergeAssignmentDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.assignmentsService.mergeAssignments(
+      id,
+      dto.targetAssignmentId,
+      actor,
+      dto.allowDifferentTour === true,
+    );
   }
 
   @Post(':id/bookings')

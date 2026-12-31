@@ -204,6 +204,16 @@ export class CreateBusFromBookingDto {
   bookingId: string;
 }
 
+/** Merge all bookings from this bus into another bus. */
+export class MergeAssignmentDto {
+  @IsString()
+  targetAssignmentId: string;
+
+  @IsOptional()
+  @IsBoolean()
+  allowDifferentTour?: boolean;
+}
+
 /** Reorder passengers within a bus (drag-and-drop, bookingflow.md step 3). */
 export class ReorderBookingsDto {
   @IsArray()
