@@ -3366,3 +3366,59 @@ html.dark .home-highlight-card-badge {
     transition: none;
   }
 }
+
+/* ===== Maximize CRUD tables on mobile + tablet (incl. iPad mini) ===== */
+@media (max-width: 1024px) {
+  .app-shell .ant-layout-content,
+  .role-shell .ant-layout-content {
+    padding: 8px !important;
+  }
+
+  /* Table cards become full-bleed so the table gets the whole card width. */
+  .ant-card:has(.ant-table-wrapper) > .ant-card-body {
+    padding: 0 !important;
+  }
+  .ant-card:has(.ant-table-wrapper) > .ant-card-head {
+    padding-inline: 10px;
+    min-height: 40px;
+  }
+  .ant-card:has(.ant-table-wrapper) > .ant-card-head .ant-card-head-title {
+    padding-block: 8px;
+    font-size: 14px;
+  }
+  .ant-card:has(.ant-table-wrapper) .ant-table-wrapper {
+    width: 100%;
+  }
+  .ant-card:has(.ant-table-wrapper) .ant-table {
+    font-size: 12px;
+  }
+  .ant-card:has(.ant-table-wrapper) .ant-table-thead > tr > th {
+    font-size: 11px;
+  }
+
+  .ant-layout-content .ant-table-thead > tr > th,
+  .ant-layout-content .ant-table-tbody > tr > td {
+    padding: 6px 8px !important;
+  }
+  .ant-layout-content .ant-table-wrapper .ant-table-pagination.ant-pagination {
+    margin: 0 !important;
+    padding: 6px 8px !important;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .ant-layout-content .ant-table-content {
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 575px) {
+  .app-shell .ant-layout-content,
+  .role-shell .ant-layout-content {
+    padding: 6px !important;
+  }
+  .ant-layout-content .ant-table-thead > tr > th,
+  .ant-layout-content .ant-table-tbody > tr > td {
+    padding: 5px 6px !important;
+  }
+}

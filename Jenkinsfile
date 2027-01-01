@@ -15,6 +15,11 @@ pipeline {
       defaultValue: false,
       description: 'Run the backend master-data seed after deploying (fresh database or intentional reseed; overwrites master data from seed-data.json).'
     )
+    booleanParam(
+      name: 'RESET_DATABASE',
+      defaultValue: false,
+      description: 'TEMP: wipe and recreate the database before migrate/seed. Use only when you intentionally want a fresh database.'
+    )
   }
 
   options {
@@ -108,6 +113,21 @@ pipeline {
         ]) {
           sh './scripts/ci/prepare-secrets.sh backend'
         }
+      }
+    }
+
+    stage('Reset database (TEMP)') {
+      when {
+        expression { params.RESET_DATABASE }
+      }
+      steps {
+        sh '''
+          VERSION="build-${BUILD_NUMBER:-local}"
+          export BACKEND_IMAGE="${DOCKERHUB_USER}/${DOCKERHUB_BACKEND_REPO}:${VERSION}"
+          docker compose -f compose.yaml run --rm --no-deps backend \
+            node -r dotenv/config -e \
+            "const {execFileSync}=require('child_process');execFileSync('npx',['prisma','migrate','reset','--force','--skip-seed'],{stdio:'inherit'});"
+        '''
       }
     }
 

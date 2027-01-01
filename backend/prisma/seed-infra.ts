@@ -54,8 +54,7 @@ const BANNER_SEED_ROOT = path.join(
   'banners',
 );
 
-const toDate = (value?: string | null) =>
-  value ? new Date(value) : null;
+const toDate = (value?: string | null) => (value ? new Date(value) : null);
 
 const escapeXml = (value: string) =>
   value
@@ -107,7 +106,10 @@ async function seedTourThumbnail(
       `<text x="400" y="340" font-family="Arial, sans-serif" font-size="22" fill="rgba(255,255,255,0.9)" text-anchor="middle">${escapeXml(name)}</text>` +
       `</svg>`;
 
-    await sharp(Buffer.from(svg)).resize(800, 600).webp({ quality: 85 }).toFile(file);
+    await sharp(Buffer.from(svg))
+      .resize(800, 600)
+      .webp({ quality: 85 })
+      .toFile(file);
     return publicUrl;
   } catch (error) {
     console.warn(
@@ -115,41 +117,6 @@ async function seedTourThumbnail(
     );
     return null;
   }
-}
-
-// ── Fake provider price rules ───────────────────────────────────────────
-const SEAT_FACTOR: Record<number, number> = {
-  7: 1.25,
-  12: 1.5,
-  16: 1.8,
-  29: 2.5,
-  45: 3.2,
-};
-
-const PROVIDER_FACTOR: Record<string, number> = {
-  'demo-provider': 0.92,
-  'prov-hanoi-travel': 1.0,
-  'prov-mekong-v2': 1.08,
-};
-
-function roundVnd(value: number): number {
-  return Math.round(value / 10_000) * 10_000;
-}
-
-function fakeRoutePrice(
-  tour: { adultPrice: number; durationDays: number | null; type: string },
-  vehicle: { capacity: number | null },
-  providerId: string,
-): number {
-  const base = Math.max(Number(tour.adultPrice ?? 0), 500_000);
-  const capacity = vehicle.capacity ?? 12;
-  const tourTypeFactor = tour.type === 'PRIVATE_TOUR' ? 1.15 : 1;
-  const raw =
-    base *
-    (SEAT_FACTOR[capacity] ?? SEAT_FACTOR[12]) *
-    (PROVIDER_FACTOR[providerId] ?? 1) *
-    tourTypeFactor;
-  return Math.max(0, roundVnd(raw));
 }
 
 async function main() {
@@ -248,6 +215,22 @@ async function main() {
   }
   console.log(`✅ Vehicles: ${data.vehicles.length}`);
 
+  // Keep the seeded providers clean: remove vehicles that are no longer in
+  // the snapshot (e.g. old 12/29/45-seat demo vehicles) when nothing uses them.
+  const seededVehicleIds = new Set<string>(data.vehicles.map((v: any) => v.id));
+  const staleVehicles = await prisma.vehicle.findMany({
+    where: {
+      providerId: { in: data.providers.map((p: any) => p.id) },
+      id: { notIn: [...seededVehicleIds] },
+    },
+    select: { id: true, _count: { select: { assignments: true } } },
+  });
+  for (const stale of staleVehicles) {
+    if (stale._count.assignments > 0) continue;
+    await prisma.routePrice.deleteMany({ where: { vehicleId: stale.id } });
+    await prisma.vehicle.delete({ where: { id: stale.id } });
+  }
+
   // ── Hotels ────────────────────────────────────────────────────────────
   const hotelIdByName = new Map<string, string>();
   for (const hotel of data.hotels) {
@@ -266,6 +249,29 @@ async function main() {
     hotelIdByName.set(saved.name, saved.id);
   }
   console.log(`✅ Hotels: ${hotelIdByName.size}`);
+
+  // ── Regions ───────────────────────────────────────────────────────────
+  const regionIdByName = new Map<string, string>();
+  for (const region of data.regions ?? []) {
+    const saved = await prisma.region.upsert({
+      where: { name: region.name },
+      update: {
+        description: region.description ?? null,
+        color: region.color ?? null,
+        isActive: region.isActive ?? true,
+        sortOrder: region.sortOrder ?? 0,
+      },
+      create: {
+        name: region.name,
+        description: region.description ?? null,
+        color: region.color ?? null,
+        isActive: region.isActive ?? true,
+        sortOrder: region.sortOrder ?? 0,
+      },
+    });
+    regionIdByName.set(saved.name, saved.id);
+  }
+  console.log(`✅ Regions: ${regionIdByName.size}`);
 
   // ── Users + roles + guide/driver profiles ────────────────────────────
   for (const user of data.users) {
@@ -316,6 +322,19 @@ async function main() {
         })),
         skipDuplicates: true,
       });
+    }
+
+    if (Array.isArray(user.regionNames)) {
+      await prisma.userRegion.deleteMany({ where: { userId: saved.id } });
+      const regionIds = (user.regionNames as string[])
+        .map((name) => regionIdByName.get(name))
+        .filter((id): id is string => Boolean(id));
+      if (regionIds.length) {
+        await prisma.userRegion.createMany({
+          data: regionIds.map((regionId) => ({ userId: saved.id, regionId })),
+          skipDuplicates: true,
+        });
+      }
     }
 
     if (user.guide) {
@@ -647,16 +666,48 @@ async function main() {
           : null;
       })
       .filter(
-        (item: any): item is { tourId: string; categoryId: string; isPrimary: boolean } =>
+        (
+          item: any,
+        ): item is { tourId: string; categoryId: string; isPrimary: boolean } =>
           Boolean(item),
       );
     if (links.length) {
       await prisma.tourCategoryLink.createMany({ data: links });
     }
   }
+  // Keep tour region membership in sync with the snapshot: seeded tours not
+  // listed in a region fall back to the General board.
+  await prisma.tour.updateMany({
+    where: { id: { in: [...tourIdByCode.values()] } },
+    data: { regionId: null },
+  });
+  for (const region of data.regions ?? []) {
+    const regionId = regionIdByName.get(region.name);
+    if (!regionId) continue;
+    const ids = ((region.tourCodes ?? []) as string[])
+      .map((code) => tourIdByCode.get(code))
+      .filter((id): id is string => Boolean(id));
+    if (ids.length) {
+      await prisma.tour.updateMany({
+        where: { id: { in: ids } },
+        data: { regionId },
+      });
+    }
+  }
   console.log(`✅ Tours: ${tourIdByCode.size}`);
 
-  // ── Tour prices for transportation providers (fake, based on tour price) ─
+  // ── Tour prices for transportation providers ───────────────────────────
+  // Prices come from the travel-agent/provider price table in seed-data.json
+  // (routePriceTable, keyed by vehicle capacity: 16 and 7 seats). External
+  // providers only get rows for tours/seats present in that table.
+  type SeatPrices = { 16?: number | null; 7?: number | null };
+  const routePriceByTour = new Map<string, SeatPrices>();
+  for (const row of data.routePriceTable ?? []) {
+    for (const code of row.tourCodes ?? []) {
+      routePriceByTour.set(code, row.prices ?? {});
+    }
+  }
+
   const routeRows: Array<{
     tourId: string;
     providerId: string;
@@ -673,36 +724,43 @@ async function main() {
       const tourId = tourIdByCode.get(tour.code);
       if (!tourId) continue;
       for (const vehicle of providerVehicles) {
+        const capacity = vehicle.capacity as 7 | 16;
+        if (provider.isCompany) {
+          routeRows.push({
+            tourId,
+            providerId: provider.id,
+            vehicleId: vehicle.id,
+            price: 0,
+          });
+          continue;
+        }
+        // External providers only support tours/seat types present in the
+        // provider price table. Tours/seats without a price are not seeded.
+        const tablePrices = routePriceByTour.get(tour.code);
+        if (!tablePrices) continue;
+        const price = tablePrices[capacity];
+        if (price === null || price === undefined) continue;
         routeRows.push({
           tourId,
           providerId: provider.id,
           vehicleId: vehicle.id,
-          price: provider.isCompany
-            ? 0
-            : fakeRoutePrice(tour, vehicle, provider.id),
+          price: Number(price),
         });
       }
     }
   }
 
-  // Fill only the missing combinations. A price manually changed by an
-  // operator (or a provider created later) is never overwritten or deleted.
-  const existingRoutePrices = await prisma.routePrice.findMany({
+  // The seed snapshot is authoritative for the seeded providers: refresh
+  // their route-price rows so the table in JSON is reflected exactly.
+  await prisma.routePrice.deleteMany({
     where: { providerId: { in: [...seededProviderIds] } },
-    select: { tourId: true, providerId: true, vehicleId: true },
   });
-  const pricedKeys = new Set(
-    existingRoutePrices.map((row) => `${row.tourId}|${row.providerId}|${row.vehicleId}`),
-  );
-  const missingRouteRows = routeRows.filter(
-    (row) => !pricedKeys.has(`${row.tourId}|${row.providerId}|${row.vehicleId}`),
-  );
-  if (missingRouteRows.length) {
-    await prisma.routePrice.createMany({ data: missingRouteRows });
+  if (routeRows.length) {
+    await prisma.routePrice.createMany({ data: routeRows });
   }
   console.log(
-    `✅ Tour prices (route prices): ${routeRows.length} combinations, ` +
-      `${missingRouteRows.length} inserted, ${existingRoutePrices.length} kept`,
+    `✅ Tour prices (route prices): ${routeRows.length} combinations seeded ` +
+      `(16-seat & 7-seat table)`,
   );
 
   console.log(

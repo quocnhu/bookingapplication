@@ -65,7 +65,7 @@ const PRICE_IMPORT_EXAMPLE: Array<Record<string, string>> = [
   {
     tour_code: "TOUR-0002",
     provider_name: "Hanoi Travel Co.",
-    vehicle_capacity: "12",
+    vehicle_capacity: "16",
     price: "1800000",
   },
 ];
@@ -202,11 +202,20 @@ const centerTitle = (text: string) => (
 const vnd = (n: string | number) =>
   `${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} ₫`;
 
+const formatThousands = (value?: string | number | null) => {
+  if (value === undefined || value === null || value === "") return "";
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+};
+
+const parseThousands = (value?: string) =>
+  Number(String(value ?? "").replace(/[^\d.-]/g, "")) || 0;
+
 export default function TransportationPage() {
   const { hasPermission, user } = useApp();
   const isProviderRole = user?.role === "TRANSPORT_PROVIDER";
   const myProviderId = isProviderRole ? (user?.providerId ?? undefined) : undefined;
   const canCreate = hasPermission("route-price.create");
+  const canUpdate = hasPermission("route-price.update");
   const canDelete = hasPermission("route-price.delete");
   const canVehicleCreate = hasPermission("vehicle.create");
   const canVehicleUpdate = hasPermission("vehicle.update");
@@ -231,6 +240,10 @@ export default function TransportationPage() {
   const [price, setPrice] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [priceDrawer, setPriceDrawer] = useState(false);
+  const [editPriceOpen, setEditPriceOpen] = useState(false);
+  const [editPriceRow, setEditPriceRow] = useState<RoutePriceRow | null>(null);
+  const [editPriceValue, setEditPriceValue] = useState<number | null>(null);
+  const [editPriceSaving, setEditPriceSaving] = useState(false);
   const [priceImportOpen, setPriceImportOpen] = useState(false);
   const [priceImporting, setPriceImporting] = useState(false);
   const [priceImportFile, setPriceImportFile] = useState<File | null>(null);
@@ -461,6 +474,34 @@ export default function TransportationPage() {
       message.error(getErrorMessage(e, "Failed to create tour price"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openEditPrice = (row: RoutePriceRow) => {
+    setEditPriceRow(row);
+    setEditPriceValue(Number(row.price ?? 0));
+    setEditPriceOpen(true);
+  };
+
+  const saveEditPrice = async () => {
+    if (!editPriceRow) return;
+    if (editPriceValue == null || editPriceValue < 0) {
+      message.warning("Please enter a valid price");
+      return;
+    }
+    setEditPriceSaving(true);
+    try {
+      await api.put(`/route-prices/${editPriceRow.id}`, {
+        price: Number(editPriceValue),
+      });
+      message.success("Tour price updated");
+      setEditPriceOpen(false);
+      setEditPriceRow(null);
+      load();
+    } catch (e) {
+      message.error(getErrorMessage(e, "Failed to update tour price"));
+    } finally {
+      setEditPriceSaving(false);
     }
   };
 
@@ -1034,6 +1075,56 @@ export default function TransportationPage() {
     },
   ] as any[];
 
+  const renderEditPriceModal = () => {
+    return (
+      <Modal
+        title="Edit Tour Price"
+        open={editPriceOpen}
+        okText="Save"
+        confirmLoading={editPriceSaving}
+        onOk={saveEditPrice}
+        onCancel={() => {
+          setEditPriceOpen(false);
+          setEditPriceRow(null);
+        }}
+      >
+        <Space direction="vertical" style={{ width: "100%" }} size={12}>
+          <div>
+            <Text type="secondary">Provider: </Text>
+            <Text strong>{editPriceRow?.provider?.name ?? "—"}</Text>
+          </div>
+          <div>
+            <Text type="secondary">Tour: </Text>
+            <Text strong>{editPriceRow?.tour?.name ?? "—"}</Text>
+          </div>
+          <div>
+            <Text type="secondary">Seats / Vehicle: </Text>
+            <Text strong>
+              {editPriceRow?.vehicle
+                ? `${editPriceRow.vehicle.capacity ?? "?"}-seat${
+                    editPriceRow.vehicle.brand ? ` (${editPriceRow.vehicle.brand})` : ""
+                  }`
+                : "—"}
+            </Text>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <Text strong>Price</Text>
+            <InputNumber
+              style={{ width: "100%" }}
+              placeholder="Price"
+              min={0}
+              prefix="₫"
+              formatter={(v) => formatThousands(v)}
+              parser={(v) => parseThousands(v as string)}
+              value={editPriceValue}
+              onChange={(v) => setEditPriceValue(v as number | null)}
+            />
+          </div>
+        </Space>
+      </Modal>
+    );
+  };
+
   const renderPriceDrawer = () => {
     return (
       <Drawer
@@ -1110,7 +1201,9 @@ export default function TransportationPage() {
               style={{ width: "100%" }}
               placeholder="Price"
               min={0}
-              prefix="$"
+              prefix="₫"
+              formatter={(v) => formatThousands(v)}
+              parser={(v) => parseThousands(v as string)}
               value={price}
               onChange={setPrice}
             />
@@ -1300,21 +1393,35 @@ export default function TransportationPage() {
       align: "center" as const,
       render: (v: string | number) => <Text strong>{vnd(v)}</Text>,
     },
-    ...(canDelete
+    ...(canUpdate || canDelete
       ? [
           {
             title: centerTitle("Actions"),
-            key: "del",
-            width: 56,
+            key: "price-actions",
+            width: 88,
             align: "center" as const,
             render: (_: any, r: FlatRow) => (
-              <Button
-                type="text"
-                danger
-                size="small"
-                icon={<DeleteOutlined />}
-                onClick={() => remove(r.id)}
-              />
+              <Space size={2}>
+                {canUpdate && (
+                  <Tooltip title="Edit price">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => openEditPrice(r)}
+                    />
+                  </Tooltip>
+                )}
+                {canDelete && (
+                  <Button
+                    type="text"
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    onClick={() => remove(r.id)}
+                  />
+                )}
+              </Space>
             ),
           },
         ]
@@ -1486,6 +1593,7 @@ export default function TransportationPage() {
         ]}
       />
       {renderPriceDrawer()}
+      {renderEditPriceModal()}
       {renderProviderModal()}
       {renderVehicleForm()}
       <Drawer

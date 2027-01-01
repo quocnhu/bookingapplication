@@ -363,6 +363,7 @@
         "booking.update",
         "company.read",
         "dashboard.read",
+        "route-price.update",
         "tour.itinerary.edit",
         "tour.update"
       ]
@@ -496,31 +497,10 @@
       "providerId": "demo-company-fleet"
     },
     {
-      "id": "demo-company-fleet-seat-12",
-      "plateNumber": "DEM-12",
-      "capacity": 12,
-      "brand": "Toyota",
-      "providerId": "demo-company-fleet"
-    },
-    {
       "id": "demo-company-fleet-seat-16",
       "plateNumber": "DEM-16",
       "capacity": 16,
       "brand": "Hyundai",
-      "providerId": "demo-company-fleet"
-    },
-    {
-      "id": "demo-company-fleet-seat-29",
-      "plateNumber": "DEM-29",
-      "capacity": 29,
-      "brand": "Samco",
-      "providerId": "demo-company-fleet"
-    },
-    {
-      "id": "demo-company-fleet-seat-45",
-      "plateNumber": "DEM-45",
-      "capacity": 45,
-      "brand": "Thaco",
       "providerId": "demo-company-fleet"
     },
     {
@@ -531,31 +511,10 @@
       "providerId": "demo-provider"
     },
     {
-      "id": "demo-provider-seat-12",
-      "plateNumber": "DEM-12",
-      "capacity": 12,
-      "brand": "Toyota",
-      "providerId": "demo-provider"
-    },
-    {
       "id": "demo-provider-seat-16",
       "plateNumber": "DEM-16",
       "capacity": 16,
       "brand": "Hyundai",
-      "providerId": "demo-provider"
-    },
-    {
-      "id": "demo-provider-seat-29",
-      "plateNumber": "DEM-29",
-      "capacity": 29,
-      "brand": "Samco",
-      "providerId": "demo-provider"
-    },
-    {
-      "id": "demo-provider-seat-45",
-      "plateNumber": "DEM-45",
-      "capacity": 45,
-      "brand": "Thaco",
       "providerId": "demo-provider"
     },
     {
@@ -566,31 +525,10 @@
       "providerId": "prov-hanoi-travel"
     },
     {
-      "id": "prov-hanoi-travel-seat-12",
-      "plateNumber": "PRO-12",
-      "capacity": 12,
-      "brand": "Toyota",
-      "providerId": "prov-hanoi-travel"
-    },
-    {
       "id": "prov-hanoi-travel-seat-16",
       "plateNumber": "PRO-16",
       "capacity": 16,
       "brand": "Hyundai",
-      "providerId": "prov-hanoi-travel"
-    },
-    {
-      "id": "prov-hanoi-travel-seat-29",
-      "plateNumber": "PRO-29",
-      "capacity": 29,
-      "brand": "Samco",
-      "providerId": "prov-hanoi-travel"
-    },
-    {
-      "id": "prov-hanoi-travel-seat-45",
-      "plateNumber": "PRO-45",
-      "capacity": 45,
-      "brand": "Thaco",
       "providerId": "prov-hanoi-travel"
     },
     {
@@ -601,31 +539,10 @@
       "providerId": "prov-mekong-v2"
     },
     {
-      "id": "prov-mekong-v2-seat-12",
-      "plateNumber": "PRO-12",
-      "capacity": 12,
-      "brand": "Toyota",
-      "providerId": "prov-mekong-v2"
-    },
-    {
       "id": "prov-mekong-v2-seat-16",
       "plateNumber": "PRO-16",
       "capacity": 16,
       "brand": "Hyundai",
-      "providerId": "prov-mekong-v2"
-    },
-    {
-      "id": "prov-mekong-v2-seat-29",
-      "plateNumber": "PRO-29",
-      "capacity": 29,
-      "brand": "Samco",
-      "providerId": "prov-mekong-v2"
-    },
-    {
-      "id": "prov-mekong-v2-seat-45",
-      "plateNumber": "PRO-45",
-      "capacity": 45,
-      "brand": "Thaco",
       "providerId": "prov-mekong-v2"
     }
   ],
@@ -947,6 +864,80 @@
         "type": "COMPANY",
         "rating": 5
       }
+    },
+    {
+      "authProvider": "LOCAL",
+      "isActive": true,
+      "providerId": null,
+      "hotelName": null,
+      "storageQuotaMb": 3072,
+      "guide": null,
+      "driver": null,
+      "email": "region.central@booking.local",
+      "name": "Central Region Office",
+      "role": "OFFICE",
+      "roles": [
+        "OFFICE"
+      ],
+      "regionNames": [
+        "Central Region"
+      ]
+    },
+    {
+      "authProvider": "LOCAL",
+      "isActive": true,
+      "providerId": null,
+      "hotelName": null,
+      "storageQuotaMb": 3072,
+      "guide": null,
+      "driver": null,
+      "email": "region.north@booking.local",
+      "name": "North Region Office",
+      "role": "OFFICE",
+      "roles": [
+        "OFFICE"
+      ],
+      "regionNames": [
+        "North Region"
+      ]
+    },
+    {
+      "authProvider": "LOCAL",
+      "isActive": true,
+      "providerId": "prov-hanoi-travel",
+      "hotelName": null,
+      "storageQuotaMb": 3072,
+      "guide": null,
+      "driver": {
+        "licenseNumber": "DL-006",
+        "type": "COMPANY",
+        "rating": 4.7
+      },
+      "email": "hanoi.driver@booking.local",
+      "name": "Nguyen Van Hanoi",
+      "role": "DRIVER",
+      "roles": [
+        "DRIVER"
+      ]
+    },
+    {
+      "authProvider": "LOCAL",
+      "isActive": true,
+      "providerId": "prov-mekong-v2",
+      "hotelName": null,
+      "storageQuotaMb": 3072,
+      "guide": null,
+      "driver": {
+        "licenseNumber": "DL-007",
+        "type": "COMPANY",
+        "rating": 4.6
+      },
+      "email": "mekong.driver@booking.local",
+      "name": "Tran Van Mekong",
+      "role": "DRIVER",
+      "roles": [
+        "DRIVER"
+      ]
     }
   ],
   "coordinates": [
@@ -1754,7 +1745,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 702000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -1844,12 +1835,12 @@
     },
     {
       "code": "TOUR-0002",
-      "name": "Cu Chi Ben Duoc Tunnels: Authentic & Less Touristy",
+      "name": "Cu Chi Ben Duoc Tunnels & Memorial Temple – Small Group Tour",
       "type": "GROUP_TOUR",
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/a69cea62-9472-4fe1-82d5-0477448cdc04/gallery/000-commons-cu-chi-tunnels-vietnam-war.webp",
       "slug": null,
-      "adultPrice": 494000,
+      "adultPrice": 520000,
       "childPrice": 0,
       "infantPrice": 0,
       "currency": "VND",
@@ -1882,14 +1873,14 @@
       "typePrices": [
         {
           "type": "GROUP_TOUR",
-          "adultPrice": 494000,
+          "adultPrice": 520000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 520000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -1969,12 +1960,12 @@
     },
     {
       "code": "TOUR-0003",
-      "name": "Private Airport Transfer Service Ho Chi Minh City",
+      "name": "Private Airport Transfer Service - Ho Chi Minh City",
       "type": "PRIVATE_TOUR",
       "requiresGuide": false,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/0a1edc42-e980-4e71-a806-604fca226f0e/gallery/000-commons-tan-son-nhat-international-airport-level-3-concourse.webp",
       "slug": "private-airport-transfer-service-ho-chi-minh-city",
-      "adultPrice": 416000,
+      "adultPrice": 442000,
       "childPrice": 0,
       "infantPrice": 0,
       "currency": "VND",
@@ -2006,14 +1997,14 @@
       "typePrices": [
         {
           "type": "GROUP_TOUR",
-          "adultPrice": 416000,
+          "adultPrice": 0,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 442000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -2063,7 +2054,7 @@
     },
     {
       "code": "TOUR-0004",
-      "name": "Mui Ne: Small-Group Sunrise or Sunset Sand Dunes Jeep Tour",
+      "name": "Mui Ne: Sunrise or Sunset Sand Dunes & Local Sights by Jeep",
       "type": "GROUP_TOUR",
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/9d121de6-b194-451a-9baf-6a3b7cdece17/gallery/000-commons-oi-cat-mui-ne.webp",
@@ -2107,7 +2098,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 364000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -2192,7 +2183,7 @@
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/362abd62-dbab-4193-a01f-d8c95cbf1c92/gallery/000-commons-cu-chi-tunnels-vietnam-war-4.webp",
       "slug": null,
-      "adultPrice": 520000,
+      "adultPrice": 1092000,
       "childPrice": 0,
       "infantPrice": 0,
       "currency": "VND",
@@ -2224,14 +2215,14 @@
       "typePrices": [
         {
           "type": "GROUP_TOUR",
-          "adultPrice": 520000,
+          "adultPrice": 1092000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 1092000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -2359,7 +2350,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 2730000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -2493,7 +2484,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 8294000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -2671,7 +2662,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 910000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -2929,7 +2920,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 1430000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -3195,7 +3186,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 8320000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -3357,7 +3348,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 3380000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -3437,7 +3428,7 @@
     },
     {
       "code": "TOUR-0014",
-      "name": "Cu Chi-Ben Duoc Tunnels & War Remnants Museum – Small Group",
+      "name": "Cu Chi Ben Duoc Tunnels, Memorial Temple & War Remnants Museum",
       "type": "GROUP_TOUR",
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/cb0f2daf-dd27-4f0d-8d4c-a0754a448466/gallery/000-commons-cu-chi-tunnels-vietnam-war.webp",
@@ -3481,7 +3472,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 702000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -3599,7 +3590,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 1300000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -3719,14 +3710,14 @@
       "mapQuery": "10.0333,105.7833",
       "typePrices": [
         {
-          "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "type": "GROUP_TOUR",
+          "adultPrice": 6370000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
-          "type": "GROUP_TOUR",
+          "type": "PRIVATE_TOUR",
           "adultPrice": 6370000,
           "childPrice": 0,
           "infantPrice": 0,
@@ -3877,15 +3868,15 @@
       "mapQuery": "10.0167,105.7833",
       "typePrices": [
         {
-          "type": "PRIVATE_TOUR",
-          "adultPrice": 5000000,
+          "type": "GROUP_TOUR",
+          "adultPrice": 5382000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
-          "type": "GROUP_TOUR",
-          "adultPrice": 5382000,
+          "type": "PRIVATE_TOUR",
+          "adultPrice": 0,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -4021,14 +4012,14 @@
       "mapQuery": "10.3333,105.9833",
       "typePrices": [
         {
-          "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "type": "GROUP_TOUR",
+          "adultPrice": 6240000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
-          "type": "GROUP_TOUR",
+          "type": "PRIVATE_TOUR",
           "adultPrice": 6240000,
           "childPrice": 0,
           "infantPrice": 0,
@@ -4191,7 +4182,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 5330000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -4315,7 +4306,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 7930000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -4438,7 +4429,7 @@
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/cc30bf5c-f6a3-431d-b2e5-e52002d25984/gallery/000-commons-waterfront-my-tho-vietnam-02.webp",
       "slug": null,
-      "adultPrice": 8840000,
+      "adultPrice": 8788000,
       "childPrice": 0,
       "infantPrice": 0,
       "currency": "VND",
@@ -4470,7 +4461,7 @@
       "typePrices": [
         {
           "type": "GROUP_TOUR",
-          "adultPrice": 8840000,
+          "adultPrice": 8788000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -4646,7 +4637,7 @@
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/af12ca3c-4c15-4821-a566-ffc9d8b2a803/gallery/000-commons-cu-chi-tunnels-vietnam-war.webp",
       "slug": null,
-      "adultPrice": 520000,
+      "adultPrice": 1274000,
       "childPrice": 0,
       "infantPrice": 0,
       "currency": "VND",
@@ -4678,7 +4669,7 @@
       "typePrices": [
         {
           "type": "GROUP_TOUR",
-          "adultPrice": 520000,
+          "adultPrice": 1274000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -4789,7 +4780,7 @@
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 2236000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -4884,7 +4875,7 @@
     {
       "code": "TOUR-0026",
       "name": "2-Day Mekong Delta: Gieng Island & Tram Chim National Park",
-      "type": "GROUP_TOUR",
+      "type": "PRIVATE_TOUR",
       "requiresGuide": true,
       "thumbnailUrl": "http://localhost:4000/uploads/tours/64b00fca-281e-408f-8faf-1249006490ff/gallery/000-commons-phong-my-to-gieng-island.webp",
       "slug": null,
@@ -4920,14 +4911,14 @@
       "typePrices": [
         {
           "type": "GROUP_TOUR",
-          "adultPrice": 9490000,
+          "adultPrice": 0,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
         },
         {
           "type": "PRIVATE_TOUR",
-          "adultPrice": 0,
+          "adultPrice": 9490000,
           "childPrice": 0,
           "infantPrice": 0,
           "currency": "VND"
@@ -5051,6 +5042,524 @@
           "slug": "multi-day",
           "isPrimary": false
         }
+      ]
+    },
+    {
+      "code": "TOUR-0027",
+      "name": "Ho Chi Minh City Shore Excursion: City Tour or Cu Chi Tunnels",
+      "type": "PRIVATE_TOUR",
+      "requiresGuide": true,
+      "adultPrice": 4810000,
+      "childPrice": 0,
+      "infantPrice": 0,
+      "currency": "VND",
+      "durationDays": 1,
+      "durationValue": 1,
+      "durationUnit": "DAY",
+      "freeCancellationHours": 24,
+      "freeCancellationValue": 1,
+      "freeCancellationUnit": "DAY",
+      "departureLocation": "Pickup and drop-off at Ho Chi Minh City cruise port",
+      "departureTimes": [
+        "08:00",
+        "13:00"
+      ],
+      "transportation": "Private air-conditioned vehicle",
+      "overview": "<p>Private shore excursion from the cruise port with a choice between a Ho Chi Minh City highlights tour or the Cu Chi Tunnels.</p>",
+      "highlights": "<ul><li>Private tour exclusively for your group</li><li>Choose city highlights or Cu Chi Tunnels</li><li>Convenient cruise port pickup and drop-off</li></ul>",
+      "includedServices": "<ul><li>Private air-conditioned transportation</li><li>English-speaking guide</li><li>Cruise port pickup and drop-off</li><li>Entrance fees as per itinerary</li></ul>",
+      "excludedServices": "<ul><li>Personal expenses and additional drinks</li><li>Travel insurance</li><li>Gratuities (optional)</li></ul>",
+      "childrenPolicy": "<ul><li>Infants under 2 years old travel free of charge when sharing with two adults.</li><li>Children from 2 to 4 years old are charged 50% of the adult price.</li><li>Children from 5 to 10 years old are charged 70% of the adult price.</li><li>Children from 11 years old are charged the full adult price.</li><li>One adult may accompany a maximum of two children. Please confirm child ages when booking.</li></ul>",
+      "regulations": "<ul><li>Please be ready in the hotel lobby 10 minutes before the confirmed pickup time.</li><li>Wear comfortable walking shoes and light clothing. Bring a hat, sunscreen, insect repellent and a raincoat in the rainy season.</li><li>Do not bring valuable jewellery or large amounts of cash on boat trips and walking tours.</li><li>The guide may adjust the order of stops to avoid traffic, bad weather or overcrowding while keeping all included experiences.</li><li>Please advise us of food allergies, mobility needs or special requests at least 24 hours before departure.</li></ul>",
+      "insurancePolicy": "<p>Every guest is covered by basic travel insurance during the tour, including emergency assistance and medical support within the scope of the policy. The insurance does not cover pre-existing conditions, personal belongings, adventure activities outside the program, or losses caused by the guest&apos;s own negligence.</p><p>Please provide your full name, passport number and date of birth when booking so the insurance certificate can be issued. Guests who join optional water or adventure activities do so at their own risk and must follow all safety instructions.</p>",
+      "mapQuery": "10.7769,106.7009",
+      "slug": null,
+      "isHighlight": false,
+      "privateDiscountPercent": 0,
+      "groupDiscountPercent": 0,
+      "promotionStartsAt": null,
+      "promotionEndsAt": null,
+      "thumbnailUrl": null,
+      "typePrices": [
+        {
+          "type": "GROUP_TOUR",
+          "adultPrice": 0,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        },
+        {
+          "type": "PRIVATE_TOUR",
+          "adultPrice": 4810000,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        }
+      ],
+      "privatePaxPrices": [],
+      "itineraries": [],
+      "departures": [],
+      "gallery": [],
+      "categories": [
+        {
+          "slug": "city-tour",
+          "isPrimary": true
+        },
+        {
+          "slug": "cu-chi-tunnels",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "code": "TOUR-0028",
+      "name": "Water Puppet Show-Cyclo & Dinner On Cruise in Ho Chi Minh City",
+      "type": "GROUP_TOUR",
+      "requiresGuide": true,
+      "adultPrice": 1690000,
+      "childPrice": 0,
+      "infantPrice": 0,
+      "currency": "VND",
+      "durationDays": 1,
+      "durationValue": 4,
+      "durationUnit": "HOUR",
+      "freeCancellationHours": 24,
+      "freeCancellationValue": 1,
+      "freeCancellationUnit": "DAY",
+      "departureLocation": "Pickup in District 1, Ho Chi Minh City",
+      "departureTimes": [
+        "08:00",
+        "13:00"
+      ],
+      "transportation": "Minivan and cyclo",
+      "overview": "<p>Evening cultural experience combining a water puppet show, a cyclo ride and dinner on a cruise along the Saigon River.</p>",
+      "highlights": "<ul><li>Traditional Vietnamese water puppet show</li><li>Cyclo ride through the city centre</li><li>Dinner cruise on the Saigon River</li></ul>",
+      "includedServices": "<ul><li>Water puppet show ticket</li><li>Cyclo ride</li><li>Dinner on cruise</li><li>Hotel pickup and drop-off in District 1</li></ul>",
+      "excludedServices": "<ul><li>Personal expenses and additional drinks</li><li>Travel insurance</li><li>Gratuities (optional)</li></ul>",
+      "childrenPolicy": "<ul><li>Infants under 2 years old travel free of charge when sharing with two adults.</li><li>Children from 2 to 4 years old are charged 50% of the adult price.</li><li>Children from 5 to 10 years old are charged 70% of the adult price.</li><li>Children from 11 years old are charged the full adult price.</li><li>One adult may accompany a maximum of two children. Please confirm child ages when booking.</li></ul>",
+      "regulations": "<ul><li>Please be ready in the hotel lobby 10 minutes before the confirmed pickup time.</li><li>Wear comfortable walking shoes and light clothing. Bring a hat, sunscreen, insect repellent and a raincoat in the rainy season.</li><li>Do not bring valuable jewellery or large amounts of cash on boat trips and walking tours.</li><li>The guide may adjust the order of stops to avoid traffic, bad weather or overcrowding while keeping all included experiences.</li><li>Please advise us of food allergies, mobility needs or special requests at least 24 hours before departure.</li></ul>",
+      "insurancePolicy": "<p>Every guest is covered by basic travel insurance during the tour, including emergency assistance and medical support within the scope of the policy. The insurance does not cover pre-existing conditions, personal belongings, adventure activities outside the program, or losses caused by the guest&apos;s own negligence.</p><p>Please provide your full name, passport number and date of birth when booking so the insurance certificate can be issued. Guests who join optional water or adventure activities do so at their own risk and must follow all safety instructions.</p>",
+      "mapQuery": "10.7769,106.7009",
+      "slug": null,
+      "isHighlight": false,
+      "privateDiscountPercent": 0,
+      "groupDiscountPercent": 0,
+      "promotionStartsAt": null,
+      "promotionEndsAt": null,
+      "thumbnailUrl": null,
+      "typePrices": [
+        {
+          "type": "GROUP_TOUR",
+          "adultPrice": 1690000,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        },
+        {
+          "type": "PRIVATE_TOUR",
+          "adultPrice": 0,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        }
+      ],
+      "privatePaxPrices": [],
+      "itineraries": [],
+      "departures": [],
+      "gallery": [],
+      "categories": [
+        {
+          "slug": "city-tour",
+          "isPrimary": true
+        }
+      ]
+    },
+    {
+      "code": "TOUR-0029",
+      "name": "3- Days Best Ecotourism Experiences in Mekong Delta from HCM City",
+      "type": "GROUP_TOUR",
+      "requiresGuide": true,
+      "adultPrice": 11960000,
+      "childPrice": 0,
+      "infantPrice": 0,
+      "currency": "VND",
+      "durationDays": 3,
+      "durationValue": 3,
+      "durationUnit": "DAY",
+      "freeCancellationHours": 24,
+      "freeCancellationValue": 1,
+      "freeCancellationUnit": "DAY",
+      "departureLocation": "Hotel pickup in District 1, Ho Chi Minh City",
+      "departureTimes": [
+        "08:00",
+        "13:00"
+      ],
+      "transportation": "Air-conditioned minivan and boat",
+      "overview": "<p>Three-day ecotourism journey through the Mekong Delta visiting local communities, waterways and nature spots.</p>",
+      "highlights": "<ul><li>Three days exploring the Mekong Delta</li><li>Boat trips through canals and rivers</li><li>Local homestay and cuisine experiences</li></ul>",
+      "includedServices": "<ul><li>Air-conditioned transportation</li><li>English-speaking guide</li><li>Accommodation and meals as per itinerary</li><li>Boat trips and entrance fees</li></ul>",
+      "excludedServices": "<ul><li>Personal expenses and additional drinks</li><li>Travel insurance</li><li>Gratuities (optional)</li></ul>",
+      "childrenPolicy": "<ul><li>Infants under 2 years old travel free of charge when sharing with two adults.</li><li>Children from 2 to 4 years old are charged 50% of the adult price.</li><li>Children from 5 to 10 years old are charged 70% of the adult price.</li><li>Children from 11 years old are charged the full adult price.</li><li>One adult may accompany a maximum of two children. Please confirm child ages when booking.</li></ul>",
+      "regulations": "<ul><li>Please be ready in the hotel lobby 10 minutes before the confirmed pickup time.</li><li>Wear comfortable walking shoes and light clothing. Bring a hat, sunscreen, insect repellent and a raincoat in the rainy season.</li><li>Do not bring valuable jewellery or large amounts of cash on boat trips and walking tours.</li><li>The guide may adjust the order of stops to avoid traffic, bad weather or overcrowding while keeping all included experiences.</li><li>Please advise us of food allergies, mobility needs or special requests at least 24 hours before departure.</li></ul>",
+      "insurancePolicy": "<p>Every guest is covered by basic travel insurance during the tour, including emergency assistance and medical support within the scope of the policy. The insurance does not cover pre-existing conditions, personal belongings, adventure activities outside the program, or losses caused by the guest&apos;s own negligence.</p><p>Please provide your full name, passport number and date of birth when booking so the insurance certificate can be issued. Guests who join optional water or adventure activities do so at their own risk and must follow all safety instructions.</p>",
+      "mapQuery": "10.0452,105.7469",
+      "slug": null,
+      "isHighlight": false,
+      "privateDiscountPercent": 0,
+      "groupDiscountPercent": 0,
+      "promotionStartsAt": null,
+      "promotionEndsAt": null,
+      "thumbnailUrl": null,
+      "typePrices": [
+        {
+          "type": "GROUP_TOUR",
+          "adultPrice": 11960000,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        },
+        {
+          "type": "PRIVATE_TOUR",
+          "adultPrice": 11960000,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        }
+      ],
+      "privatePaxPrices": [],
+      "itineraries": [],
+      "departures": [],
+      "gallery": [],
+      "categories": [
+        {
+          "slug": "mekong-delta",
+          "isPrimary": true
+        },
+        {
+          "slug": "nature-trekking",
+          "isPrimary": false
+        },
+        {
+          "slug": "multi-day",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "code": "TOUR-0030",
+      "name": "Exclusive Cu Chi Tunnels & Saigon City Tour for Cruise Passengers",
+      "type": "PRIVATE_TOUR",
+      "requiresGuide": true,
+      "adultPrice": 7410000,
+      "childPrice": 0,
+      "infantPrice": 0,
+      "currency": "VND",
+      "durationDays": 1,
+      "durationValue": 1,
+      "durationUnit": "DAY",
+      "freeCancellationHours": 24,
+      "freeCancellationValue": 1,
+      "freeCancellationUnit": "DAY",
+      "departureLocation": "Pickup and drop-off at Ho Chi Minh City cruise port",
+      "departureTimes": [
+        "08:00",
+        "13:00"
+      ],
+      "transportation": "Private air-conditioned vehicle",
+      "overview": "<p>Exclusive full-day private shore excursion combining the Cu Chi Tunnels with a Saigon city tour.</p>",
+      "highlights": "<ul><li>Exclusive private tour for cruise passengers</li><li>Explore Cu Chi Tunnels and central Saigon landmarks</li><li>Port pickup and drop-off</li></ul>",
+      "includedServices": "<ul><li>Private air-conditioned transportation</li><li>English-speaking guide</li><li>Entrance fees as per itinerary</li><li>Cruise port pickup and drop-off</li></ul>",
+      "excludedServices": "<ul><li>Personal expenses and additional drinks</li><li>Travel insurance</li><li>Gratuities (optional)</li></ul>",
+      "childrenPolicy": "<ul><li>Infants under 2 years old travel free of charge when sharing with two adults.</li><li>Children from 2 to 4 years old are charged 50% of the adult price.</li><li>Children from 5 to 10 years old are charged 70% of the adult price.</li><li>Children from 11 years old are charged the full adult price.</li><li>One adult may accompany a maximum of two children. Please confirm child ages when booking.</li></ul>",
+      "regulations": "<ul><li>Please be ready in the hotel lobby 10 minutes before the confirmed pickup time.</li><li>Wear comfortable walking shoes and light clothing. Bring a hat, sunscreen, insect repellent and a raincoat in the rainy season.</li><li>Do not bring valuable jewellery or large amounts of cash on boat trips and walking tours.</li><li>The guide may adjust the order of stops to avoid traffic, bad weather or overcrowding while keeping all included experiences.</li><li>Please advise us of food allergies, mobility needs or special requests at least 24 hours before departure.</li></ul>",
+      "insurancePolicy": "<p>Every guest is covered by basic travel insurance during the tour, including emergency assistance and medical support within the scope of the policy. The insurance does not cover pre-existing conditions, personal belongings, adventure activities outside the program, or losses caused by the guest&apos;s own negligence.</p><p>Please provide your full name, passport number and date of birth when booking so the insurance certificate can be issued. Guests who join optional water or adventure activities do so at their own risk and must follow all safety instructions.</p>",
+      "mapQuery": "10.7769,106.7009",
+      "slug": null,
+      "isHighlight": false,
+      "privateDiscountPercent": 0,
+      "groupDiscountPercent": 0,
+      "promotionStartsAt": null,
+      "promotionEndsAt": null,
+      "thumbnailUrl": null,
+      "typePrices": [
+        {
+          "type": "GROUP_TOUR",
+          "adultPrice": 0,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        },
+        {
+          "type": "PRIVATE_TOUR",
+          "adultPrice": 7410000,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        }
+      ],
+      "privatePaxPrices": [],
+      "itineraries": [],
+      "departures": [],
+      "gallery": [],
+      "categories": [
+        {
+          "slug": "cu-chi-tunnels",
+          "isPrimary": true
+        },
+        {
+          "slug": "city-tour",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "code": "TOUR-0031",
+      "name": "2-Day Free & Easy Mui Ne Beach Tour from Ho Chi Minh City",
+      "type": "GROUP_TOUR",
+      "requiresGuide": true,
+      "adultPrice": 3094000,
+      "childPrice": 0,
+      "infantPrice": 0,
+      "currency": "VND",
+      "durationDays": 2,
+      "durationValue": 2,
+      "durationUnit": "DAY",
+      "freeCancellationHours": 24,
+      "freeCancellationValue": 1,
+      "freeCancellationUnit": "DAY",
+      "departureLocation": "Hotel pickup in District 1, Ho Chi Minh City",
+      "departureTimes": [
+        "08:00",
+        "13:00"
+      ],
+      "transportation": "Air-conditioned minivan",
+      "overview": "<p>Two-day free-and-easy beach escape to Mui Ne from Ho Chi Minh City with transport and accommodation arranged.</p>",
+      "highlights": "<ul><li>Two days in Mui Ne</li><li>Free time on the beach</li><li>Round-trip transport from Ho Chi Minh City</li></ul>",
+      "includedServices": "<ul><li>Round-trip air-conditioned transport</li><li>One night accommodation</li><li>Breakfast</li></ul>",
+      "excludedServices": "<ul><li>Personal expenses and additional drinks</li><li>Travel insurance</li><li>Gratuities (optional)</li></ul>",
+      "childrenPolicy": "<ul><li>Infants under 2 years old travel free of charge when sharing with two adults.</li><li>Children from 2 to 4 years old are charged 50% of the adult price.</li><li>Children from 5 to 10 years old are charged 70% of the adult price.</li><li>Children from 11 years old are charged the full adult price.</li><li>One adult may accompany a maximum of two children. Please confirm child ages when booking.</li></ul>",
+      "regulations": "<ul><li>Please be ready in the hotel lobby 10 minutes before the confirmed pickup time.</li><li>Wear comfortable walking shoes and light clothing. Bring a hat, sunscreen, insect repellent and a raincoat in the rainy season.</li><li>Do not bring valuable jewellery or large amounts of cash on boat trips and walking tours.</li><li>The guide may adjust the order of stops to avoid traffic, bad weather or overcrowding while keeping all included experiences.</li><li>Please advise us of food allergies, mobility needs or special requests at least 24 hours before departure.</li></ul>",
+      "insurancePolicy": "<p>Every guest is covered by basic travel insurance during the tour, including emergency assistance and medical support within the scope of the policy. The insurance does not cover pre-existing conditions, personal belongings, adventure activities outside the program, or losses caused by the guest&apos;s own negligence.</p><p>Please provide your full name, passport number and date of birth when booking so the insurance certificate can be issued. Guests who join optional water or adventure activities do so at their own risk and must follow all safety instructions.</p>",
+      "mapQuery": "10.9333,108.2833",
+      "slug": null,
+      "isHighlight": false,
+      "privateDiscountPercent": 0,
+      "groupDiscountPercent": 0,
+      "promotionStartsAt": null,
+      "promotionEndsAt": null,
+      "thumbnailUrl": null,
+      "typePrices": [
+        {
+          "type": "GROUP_TOUR",
+          "adultPrice": 3094000,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        },
+        {
+          "type": "PRIVATE_TOUR",
+          "adultPrice": 0,
+          "childPrice": 0,
+          "infantPrice": 0,
+          "currency": "VND"
+        }
+      ],
+      "privatePaxPrices": [],
+      "itineraries": [],
+      "departures": [],
+      "gallery": [],
+      "categories": [
+        {
+          "slug": "beach-coast",
+          "isPrimary": true
+        },
+        {
+          "slug": "multi-day",
+          "isPrimary": false
+        }
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "name": "Central Region",
+      "description": "Central Vietnam tours (e.g. Mui Ne)",
+      "color": "#fa8c16",
+      "isActive": true,
+      "sortOrder": 0,
+      "tourCodes": [
+        "TOUR-0004"
+      ]
+    },
+    {
+      "name": "North Region",
+      "description": "Northern Vietnam tours",
+      "color": "#52c41a",
+      "isActive": true,
+      "sortOrder": 1,
+      "tourCodes": [
+        "TOUR-0009"
+      ]
+    }
+  ],
+  "routePriceTable": [
+    {
+      "label": "CỦ CHI (BẾN DƯỢC)",
+      "prices": {
+        "16": 1200000,
+        "7": 1100000
+      },
+      "tourCodes": [
+        "TOUR-0002",
+        "TOUR-0011",
+        "TOUR-0022"
+      ]
+    },
+    {
+      "label": "CỦ CHI (BẾN ĐÌNH)",
+      "prices": {
+        "16": 1100000,
+        "7": null
+      },
+      "tourCodes": []
+    },
+    {
+      "label": "CỦ CHI- MỸ THO",
+      "prices": {
+        "16": 1900000,
+        "7": 1600000
+      },
+      "tourCodes": [
+        "TOUR-0005",
+        "TOUR-0015",
+        "TOUR-0018"
+      ]
+    },
+    {
+      "label": "MỸ THO",
+      "prices": {
+        "16": 1500000,
+        "7": 1200000
+      },
+      "tourCodes": [
+        "TOUR-0001",
+        "TOUR-0013",
+        "TOUR-0026"
+      ]
+    },
+    {
+      "label": "CÁI BÈ",
+      "prices": {
+        "16": 1800000,
+        "7": 1500000
+      },
+      "tourCodes": [
+        "TOUR-0008",
+        "TOUR-0019",
+        "TOUR-0029"
+      ]
+    },
+    {
+      "label": "CỦ CHI -CITY",
+      "prices": {
+        "16": 1700000,
+        "7": 1500000
+      },
+      "tourCodes": [
+        "TOUR-0010",
+        "TOUR-0014"
+      ]
+    },
+    {
+      "label": "CITY TOUR 1 NGÀY",
+      "prices": {
+        "16": 1400000,
+        "7": 1200000
+      },
+      "tourCodes": []
+    },
+    {
+      "label": "CITY TOUR 1/2 NGÀY",
+      "prices": {
+        "16": 900000,
+        "7": 600000
+      },
+      "tourCodes": [
+        "TOUR-0009"
+      ]
+    },
+    {
+      "label": "ĂN TỐI",
+      "prices": {
+        "16": 630000,
+        "7": 330000
+      },
+      "tourCodes": [
+        "TOUR-0028"
+      ]
+    },
+    {
+      "label": "CẦN GIỜ",
+      "prices": {
+        "16": 1600000,
+        "7": 1400000
+      },
+      "tourCodes": [
+        "TOUR-0024"
+      ]
+    },
+    {
+      "label": "CÁI RĂNG",
+      "prices": {
+        "16": 2800000,
+        "7": 2500000
+      },
+      "tourCodes": [
+        "TOUR-0012",
+        "TOUR-0016",
+        "TOUR-0017",
+        "TOUR-0020"
+      ]
+    },
+    {
+      "label": "SG-BTRE-CTHO-SG",
+      "prices": {
+        "16": 3700000,
+        "7": null
+      },
+      "tourCodes": [
+        "TOUR-0021"
+      ]
+    },
+    {
+      "label": "VŨNG TÀU-LONG HẢI/Bria/ĐẤT ĐỎ/LONG TÂN",
+      "prices": {
+        "16": 2200000,
+        "7": 2000000
+      },
+      "tourCodes": [
+        "TOUR-0006"
+      ]
+    },
+    {
+      "label": "NAM CÁT TIÊN",
+      "prices": {
+        "16": 3500000,
+        "7": 3200000
+      },
+      "tourCodes": [
+        "TOUR-0007"
+      ]
+    },
+    {
+      "label": "TÀU BIỂN ĐÓN TRẢ PHÚ MỸ/CÁI MÉP -> CỦ CHI/CITY/CC-CITY",
+      "prices": {
+        "16": 3500000,
+        "7": 2700000
+      },
+      "tourCodes": [
+        "TOUR-0027",
+        "TOUR-0030"
       ]
     }
   ]
