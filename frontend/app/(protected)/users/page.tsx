@@ -12,6 +12,7 @@ import {
   Dropdown,
   Flex,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -292,11 +293,12 @@ function PermissionPicker({
   }, [perms]);
 
   return (
-    <div style={{ maxHeight: "55vh", overflowY: "auto" }}>
+    <div className="permission-picker" style={{ maxHeight: "55vh", overflowY: "auto" }}>
       {grouped.map(([group, items]) => (
-        <div key={group} style={{ marginBottom: 12 }}>
+        <div key={group} className="permission-picker-group" style={{ marginBottom: 12 }}>
           <Typography.Text
             strong
+            className="permission-picker-group-title"
             style={{
               fontSize: 12,
               textTransform: "uppercase" as const,
@@ -306,10 +308,11 @@ function PermissionPicker({
           >
             {group}
           </Typography.Text>
-          <Row gutter={[8, 8]} style={{ marginTop: 4 }}>
+          <Row gutter={[8, 8]} className="permission-picker-grid" style={{ marginTop: 4 }}>
             {items.map((p) => (
-              <Col key={p.id}>
+              <Col key={p.id} className="permission-picker-item">
                 <Checkbox
+                  className="permission-picker-checkbox"
                   checked={selected.includes(p.id)}
                   disabled={disabled}
                   onChange={(e) => onToggle(p.id, e.target.checked)}
@@ -326,7 +329,10 @@ function PermissionPicker({
 }
 
 export default function UsersPage() {
-  const { user: me, refreshProfile, hasPermission } = useApp();  const canManageUsers = hasPermission("user.create");
+  const { user: me, refreshProfile, hasPermission } = useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobileView = screens.md === false;
+  const canManageUsers = hasPermission("user.create");
   const canManageRoles = hasPermission("role.manage");
 
   const [users, setUsers] = useState<User[]>([]);
@@ -709,6 +715,7 @@ export default function UsersPage() {
       title: "Name",
       dataIndex: "name",
       key: "name",
+      width: 180,
       render: (v: any) => v ?? "—",
       onFilter: (v: any, r: User) => (r.name ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
@@ -716,6 +723,7 @@ export default function UsersPage() {
       title: "Email",
       dataIndex: "email",
       key: "email",
+      width: 220,
       onFilter: (v: any, r: User) => (r.email ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
     {
@@ -1170,6 +1178,134 @@ export default function UsersPage() {
     },
   ]);
 
+  const detailBody = detailUser ? (
+    <Flex vertical gap={16} className="user-detail-content">
+      <Flex vertical gap={16}>
+        <Descriptions bordered size="small" column={isMobileView ? 1 : 2} title="Account">
+          <Descriptions.Item label="Name">{detailUser.name ?? "—"}</Descriptions.Item>
+          <Descriptions.Item label="Email">{detailUser.email}</Descriptions.Item>
+          <Descriptions.Item label="Role">
+            {detailUser.role ? <Tag color={colorFor(detailUser.role)}>{detailUser.role}</Tag> : <Tag color="red">None</Tag>}
+          </Descriptions.Item>
+          <Descriptions.Item label="Region / branch">
+            {(detailUser.regions ?? []).length === 0 ? (
+              <Tag style={{ margin: 0 }}>General</Tag>
+            ) : (
+              <Space size={4} wrap>
+                {(detailUser.regions ?? []).map((entry) => (
+                  <Tag
+                    key={entry.region.id}
+                    color={entry.region.color || "blue"}
+                    style={{ margin: 0 }}
+                  >
+                    {entry.region.name}
+                  </Tag>
+                ))}
+              </Space>
+            )}
+          </Descriptions.Item>
+          <Descriptions.Item label="Crew type">{crewTypeTag(detailUser)}</Descriptions.Item>
+
+          <Descriptions.Item label="Status">
+            {detailUser.isActive ? <Tag color="green">Active</Tag> : <Tag color="red">Disabled</Tag>}
+          </Descriptions.Item>
+          <Descriptions.Item label="Login">
+            {detailUser.authProvider === "GOOGLE" ? <Tag color="blue">Google</Tag> : <Tag>Local</Tag>}
+          </Descriptions.Item>
+          <Descriptions.Item label="Last Login">
+            {detailUser.lastLogin ? new Date(detailUser.lastLogin).toLocaleString() : "—"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Created At">
+            {detailUser.createdAt ? new Date(detailUser.createdAt).toLocaleString() : "—"}
+          </Descriptions.Item>
+          <Descriptions.Item label="Storage Quota">
+            {detailUser.role === "ADMIN" ? <Tag color="gold">Unlimited</Tag> : `${detailUser.storageQuotaMb ?? 3072} MB`}
+          </Descriptions.Item>
+          <Descriptions.Item label="Storage Used">
+            {formatBytes(detailUser.storageUsedBytes ?? 0)}
+          </Descriptions.Item>
+        </Descriptions>
+
+        <Descriptions bordered size="small" column={isMobileView ? 1 : 2} title="Role Information">
+          {detailUser.role === "TOUR_GUIDE" && (
+            <>
+              <Descriptions.Item label="Guide Type">{crewTypeTag(detailUser)}</Descriptions.Item>
+              <Descriptions.Item label="Rating">{detailUser.guideProfile?.rating ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Languages" span={isMobileView ? 1 : 2}>
+                {detailUser.guideProfile?.languages?.length ? detailUser.guideProfile.languages.join(", ") : "—"}
+              </Descriptions.Item>
+            </>
+          )}
+          {detailUser.role === "DRIVER" && (
+            <>
+              <Descriptions.Item label="Driver Type">{crewTypeTag(detailUser)}</Descriptions.Item>
+              <Descriptions.Item label="License Number">{detailUser.driverProfile?.licenseNumber ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Rating">{detailUser.driverProfile?.rating ?? "—"}</Descriptions.Item>
+            </>
+          )}
+          {detailUser.role === "TRANSPORT_PROVIDER" && (
+            <>
+              <Descriptions.Item label="Provider Name">{detailUser.provider?.name ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Company Fleet">
+                {detailUser.provider ? (detailUser.provider.isCompany ? <Tag color="green">Yes</Tag> : <Tag>No</Tag>) : "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label="Assignment Mode">{detailUser.provider?.assignmentMode ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Provider ID">{detailUser.providerId ?? "—"}</Descriptions.Item>
+            </>
+          )}
+          {detailUser.role === "HOTEL" && (
+            <>
+              <Descriptions.Item label="Hotel Name">{detailUser.hotel?.name ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Contact Name">{detailUser.hotel?.contactName ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Phone">{detailUser.hotel?.phone ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Email">{detailUser.hotel?.email ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Address" span={isMobileView ? 1 : 2}>{detailUser.hotel?.address ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Commission %">{detailUser.hotel?.commissionPercent ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="Hotel Active">
+                {detailUser.hotel ? (detailUser.hotel.isActive ? <Tag color="green">Active</Tag> : <Tag color="red">Inactive</Tag>) : "—"}
+              </Descriptions.Item>
+            </>
+          )}
+          {!["TOUR_GUIDE", "DRIVER", "TRANSPORT_PROVIDER", "HOTEL"].includes(detailUser.role ?? "") && (
+            <Descriptions.Item label="Additional Profile" span={isMobileView ? 1 : 2}>
+              No additional role-specific profile information.
+            </Descriptions.Item>
+          )}
+        </Descriptions>
+
+        <Descriptions bordered size="small" column={1} title="Access">
+          <Descriptions.Item label="Roles">
+            <Flex gap={4} wrap="wrap">
+              {(detailUser.roles ?? []).length
+                ? detailUser.roles!.map((r) => <Tag key={r.role.id} color={colorFor(r.role.name)}>{r.role.name}</Tag>)
+                : "—"}
+            </Flex>
+          </Descriptions.Item>
+          <Descriptions.Item label="Extra Permissions">
+            {(detailUser.permissions ?? []).length ? `${detailUser.permissions!.length} permission(s)` : "—"}
+          </Descriptions.Item>
+        </Descriptions>
+      </Flex>
+    </Flex>
+  ) : null;
+
+  const detailFooter = (
+      <Space>
+        {canManageUsers && detailUser && (
+          <Button
+            onClick={() => {
+              const u = detailUser;
+              setDetailUser(null);
+              openEditModal(u);
+            }}
+          >
+            Edit
+          </Button>
+        )}
+        <Button type="primary" onClick={() => setDetailUser(null)}>Close</Button>
+      </Space>
+  );
+
   return (
     <div className="users-page">
       <style>{`
@@ -1299,7 +1435,21 @@ export default function UsersPage() {
                   size="small"
                   columns={userColumns}
                   dataSource={users}
-                  scroll={{ x: 1120, y: tableHeight }}
+                  scroll={{ x: "max-content", y: tableHeight }}
+                  onRow={(r) => ({
+                    onClick: (e) => {
+                      const target = e.target as HTMLElement;
+                      if (
+                        target.closest(
+                          "button, a, input, textarea, .ant-select, .ant-switch, .ant-popconfirm, .ant-checkbox-wrapper",
+                        )
+                      ) {
+                        return;
+                      }
+                      setDetailUser(r);
+                    },
+                    style: { cursor: "pointer" },
+                  })}
                   pagination={{
                     current: userPage,
                     pageSize: userPageSize,
@@ -1362,7 +1512,7 @@ export default function UsersPage() {
                   columns={permissionColumns}
                   dataSource={permTable}
                   loading={permLoading}
-                  scroll={{ y: tableHeight }}
+                  scroll={{ x: 760, y: tableHeight }}
                   pagination={{
                     current: permPage,
                     pageSize: permPageSize,
@@ -1820,135 +1970,25 @@ export default function UsersPage() {
 
       <Modal
         title={detailUser ? `User Details: ${detailUser.name ?? detailUser.email}` : "User Details"}
-        open={!!detailUser}
+        open={!isMobileView && !!detailUser}
         onCancel={() => setDetailUser(null)}
-        footer={
-          <Space>
-            {canManageUsers && detailUser && (
-              <Button
-                onClick={() => {
-                  const u = detailUser;
-                  setDetailUser(null);
-                  openEditModal(u);
-                }}
-              >
-                Edit
-              </Button>
-            )}
-            <Button type="primary" onClick={() => setDetailUser(null)}>Close</Button>
-          </Space>
-        }
+        footer={detailFooter}
         width={760}
       >
-        {detailUser && (
-          <Flex vertical gap={16}>
-            <Descriptions bordered size="small" column={2} title="Account">
-              <Descriptions.Item label="Name">{detailUser.name ?? "—"}</Descriptions.Item>
-              <Descriptions.Item label="Email">{detailUser.email}</Descriptions.Item>
-              <Descriptions.Item label="Role">
-                {detailUser.role ? <Tag color={colorFor(detailUser.role)}>{detailUser.role}</Tag> : <Tag color="red">None</Tag>}
-              </Descriptions.Item>
-              <Descriptions.Item label="Region / branch">
-                {(detailUser.regions ?? []).length === 0 ? (
-                  <Tag style={{ margin: 0 }}>General</Tag>
-                ) : (
-                  <Space size={4} wrap>
-                    {(detailUser.regions ?? []).map((entry) => (
-                      <Tag
-                        key={entry.region.id}
-                        color={entry.region.color || "blue"}
-                        style={{ margin: 0 }}
-                      >
-                        {entry.region.name}
-                      </Tag>
-                    ))}
-                  </Space>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Crew type">{crewTypeTag(detailUser)}</Descriptions.Item>
-
-              <Descriptions.Item label="Status">
-                {detailUser.isActive ? <Tag color="green">Active</Tag> : <Tag color="red">Disabled</Tag>}
-              </Descriptions.Item>
-              <Descriptions.Item label="Login">
-                {detailUser.authProvider === "GOOGLE" ? <Tag color="blue">Google</Tag> : <Tag>Local</Tag>}
-              </Descriptions.Item>
-              <Descriptions.Item label="Last Login">
-                {detailUser.lastLogin ? new Date(detailUser.lastLogin).toLocaleString() : "—"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Created At">
-                {detailUser.createdAt ? new Date(detailUser.createdAt).toLocaleString() : "—"}
-              </Descriptions.Item>
-              <Descriptions.Item label="Storage Quota">
-                {detailUser.role === "ADMIN" ? <Tag color="gold">Unlimited</Tag> : `${detailUser.storageQuotaMb ?? 3072} MB`}
-              </Descriptions.Item>
-              <Descriptions.Item label="Storage Used">
-                {formatBytes(detailUser.storageUsedBytes ?? 0)}
-              </Descriptions.Item>
-            </Descriptions>
-
-            <Descriptions bordered size="small" column={2} title="Role Information">
-              {detailUser.role === "TOUR_GUIDE" && (
-                <>
-                  <Descriptions.Item label="Guide Type">{crewTypeTag(detailUser)}</Descriptions.Item>
-                  <Descriptions.Item label="Rating">{detailUser.guideProfile?.rating ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Languages" span={2}>
-                    {detailUser.guideProfile?.languages?.length ? detailUser.guideProfile.languages.join(", ") : "—"}
-                  </Descriptions.Item>
-                </>
-              )}
-              {detailUser.role === "DRIVER" && (
-                <>
-                  <Descriptions.Item label="Driver Type">{crewTypeTag(detailUser)}</Descriptions.Item>
-                  <Descriptions.Item label="License Number">{detailUser.driverProfile?.licenseNumber ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Rating">{detailUser.driverProfile?.rating ?? "—"}</Descriptions.Item>
-                </>
-              )}
-              {detailUser.role === "TRANSPORT_PROVIDER" && (
-                <>
-                  <Descriptions.Item label="Provider Name">{detailUser.provider?.name ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Company Fleet">
-                    {detailUser.provider ? (detailUser.provider.isCompany ? <Tag color="green">Yes</Tag> : <Tag>No</Tag>) : "—"}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Assignment Mode">{detailUser.provider?.assignmentMode ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Provider ID">{detailUser.providerId ?? "—"}</Descriptions.Item>
-                </>
-              )}
-              {detailUser.role === "HOTEL" && (
-                <>
-                  <Descriptions.Item label="Hotel Name">{detailUser.hotel?.name ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Contact Name">{detailUser.hotel?.contactName ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Phone">{detailUser.hotel?.phone ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Email">{detailUser.hotel?.email ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Address" span={2}>{detailUser.hotel?.address ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Commission %">{detailUser.hotel?.commissionPercent ?? "—"}</Descriptions.Item>
-                  <Descriptions.Item label="Hotel Active">
-                    {detailUser.hotel ? (detailUser.hotel.isActive ? <Tag color="green">Active</Tag> : <Tag color="red">Inactive</Tag>) : "—"}
-                  </Descriptions.Item>
-                </>
-              )}
-              {!["TOUR_GUIDE", "DRIVER", "TRANSPORT_PROVIDER", "HOTEL"].includes(detailUser.role ?? "") && (
-                <Descriptions.Item label="Additional Profile" span={2}>
-                  No additional role-specific profile information.
-                </Descriptions.Item>
-              )}
-            </Descriptions>
-
-            <Descriptions bordered size="small" column={1} title="Access">
-              <Descriptions.Item label="Roles">
-                <Flex gap={4} wrap="wrap">
-                  {(detailUser.roles ?? []).length
-                    ? detailUser.roles!.map((r) => <Tag key={r.role.id} color={colorFor(r.role.name)}>{r.role.name}</Tag>)
-                    : "—"}
-                </Flex>
-              </Descriptions.Item>
-              <Descriptions.Item label="Extra Permissions">
-                {(detailUser.permissions ?? []).length ? `${detailUser.permissions!.length} permission(s)` : "—"}
-              </Descriptions.Item>
-            </Descriptions>
-          </Flex>
-        )}
+        {detailBody}
       </Modal>
+
+      <Drawer
+        title={detailUser ? `User Details: ${detailUser.name ?? detailUser.email}` : "User Details"}
+        placement="right"
+        open={isMobileView && !!detailUser}
+        onClose={() => setDetailUser(null)}
+        size={560}
+        rootClassName="user-detail-drawer"
+        footer={detailFooter}
+      >
+        {detailBody}
+      </Drawer>
 
     </div>
   );

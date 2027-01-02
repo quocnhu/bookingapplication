@@ -175,7 +175,8 @@ export default function RoleShell({ children, menuItems, roleLabel, roleColor, p
         open={isMobile && mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
         placement="left"
-        size={260}
+        size={272}
+        rootClassName="app-mobile-nav-drawer"
         styles={{ body: { padding: 0 } }}
       >
         <Flex vertical style={{ height: "100%" }}>

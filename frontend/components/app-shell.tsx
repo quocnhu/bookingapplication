@@ -288,7 +288,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         open={isMobile && mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
         placement="left"
-        size={260}
+        size={272}
+        rootClassName="app-mobile-nav-drawer"
         styles={{ body: { padding: 0 } }}
       >
         <Flex vertical style={{ height: "100%" }}>

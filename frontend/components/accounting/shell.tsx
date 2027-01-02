@@ -52,7 +52,7 @@ export default function AccountingShell({
   return (
     <div className="accounting-page">
       {!hideHeader && (
-        <Flex justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 16 }}>
+        <Flex className="accounting-header" justify="space-between" align="center" wrap gap={12} style={{ marginBottom: 16 }}>
           <div>
             <Typography.Title level={4} style={{ margin: 0 }}>
               <SafetyCertificateOutlined /> {title}

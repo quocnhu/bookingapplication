@@ -394,6 +394,42 @@ export default function HomePage({
         </section>
       )}
 
+      <div
+        style={{
+          width: "100%",
+          maxWidth: 1280,
+          margin: "0 auto",
+          padding: "2px 24px 12px",
+          display: "flex",
+          justifyContent: "flex-end",
+          color: "var(--ant-color-text-secondary)",
+          fontSize: 13,
+          fontWeight: 500,
+          letterSpacing: 0.2,
+        }}
+      >
+        {activeCategory !== "all" || daysFilter !== "all" ? (
+          <span>
+            Showing{" "}
+            <strong style={{ color: "var(--ant-color-text)", fontWeight: 700 }}>
+              {visibleTours.length}
+            </strong>{" "}
+            of{" "}
+            <strong style={{ color: "var(--ant-color-text)", fontWeight: 700 }}>
+              {tours.length}
+            </strong>{" "}
+            tours
+          </span>
+        ) : (
+          <span>
+            <strong style={{ color: "var(--ant-color-text)", fontWeight: 700 }}>
+              {visibleTours.length}
+            </strong>{" "}
+            tours available
+          </span>
+        )}
+      </div>
+
       <Flex
         flex="1"
         justify="center"

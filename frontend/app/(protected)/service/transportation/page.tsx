@@ -1365,7 +1365,17 @@ export default function TransportationPage() {
       filters: Array.from(new Set(routePrices.map((rp) => rp.provider?.name).filter(Boolean))).sort().map((n: any) => ({ text: n, value: n })),
       onFilter: (v: any, r: FlatRow) => (r.provider?.name ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
-    { title: "Tour", dataIndex: "tour", key: "tour", ellipsis: true, render: (_: any, r: FlatRow) => <span>{r.tour?.name ?? "—"}</span>,
+    {
+      title: "Tour",
+      dataIndex: "tour",
+      key: "tour",
+      width: 340,
+      align: "left" as const,
+      render: (_: any, r: FlatRow) => (
+        <span style={{ display: "block", whiteSpace: "normal", lineHeight: 1.35, overflowWrap: "anywhere" }}>
+          {r.tour?.name ?? "—"}
+        </span>
+      ),
       filters: Array.from(new Set(routePrices.map((rp) => rp.tour?.name).filter(Boolean))).sort().map((n: any) => ({ text: n, value: n })),
       onFilter: (v: any, r: FlatRow) => (r.tour?.name ?? "").toLowerCase().includes(String(v).toLowerCase()),
     },
@@ -1430,6 +1440,16 @@ export default function TransportationPage() {
 
   return (
     <div className="transport-page">
+      <div className="transport-page-header">
+        <div>
+          <div className="transport-page-title">
+            <CarOutlined /> Transportation &amp; Tour Prices
+          </div>
+          <div className="transport-page-subtitle">
+            Manage providers, vehicles, drivers and route prices in one place.
+          </div>
+        </div>
+      </div>
       <Tabs
         size="small"
         activeKey={activeTab}
@@ -1489,7 +1509,7 @@ export default function TransportationPage() {
                     (r._providerIndex % 2 === 1 ? "tour-stripe-odd" : "tour-stripe-even") +
                     (r._first ? " tour-price-first" : " tour-price-row")
                   }
-                  scroll={{ x: 800, y: tableHeight }}
+                  scroll={{ x: 1160, y: tableHeight }}
                 />
               </Card>
             ),

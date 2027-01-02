@@ -3422,3 +3422,1341 @@ html.dark .home-highlight-card-badge {
     padding: 5px 6px !important;
   }
 }
+
+/* ===== CRUD tables: even headers + compact mobile app layout ===== */
+
+/* Header titles: consistently centered, same weight/line-height, and filter /
+   sorter controls stay right next to the label instead of drifting away. */
+.ant-table-wrapper .ant-table-thead > tr > th {
+  vertical-align: middle;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.1px;
+}
+.ant-table-wrapper .ant-table-thead > tr > th .ant-table-column-title {
+  flex: 0 1 auto;
+}
+.ant-table-wrapper .ant-table-thead > tr > th .ant-table-filter-column,
+.ant-table-wrapper .ant-table-thead > tr > th .ant-table-column-sorters {
+  gap: 4px;
+}
+.ant-table-wrapper .ant-table-thead > tr > th[style*="text-align: center"] .ant-table-filter-column,
+.ant-table-wrapper .ant-table-thead > tr > th[style*="text-align: center"] .ant-table-column-sorters {
+  justify-content: center !important;
+}
+.ant-table-wrapper .ant-table-thead > tr > th[style*="text-align: left"] .ant-table-filter-column,
+.ant-table-wrapper .ant-table-thead > tr > th[style*="text-align: left"] .ant-table-column-sorters {
+  justify-content: flex-start !important;
+}
+.ant-table-wrapper .ant-table-thead > tr > th[style*="text-align: right"] .ant-table-filter-column,
+.ant-table-wrapper .ant-table-thead > tr > th[style*="text-align: right"] .ant-table-column-sorters {
+  justify-content: flex-end !important;
+}
+.ant-table-wrapper .ant-table-thead > tr > th .ant-table-filter-trigger,
+.ant-table-wrapper .ant-table-thead > tr > th .ant-table-column-sorter {
+  margin-inline-start: 0 !important;
+}
+
+/* Tablet: keep table cards full-bleed and reduce chrome around the grid. */
+@media (max-width: 1024px) {
+  .ant-table-wrapper .ant-table {
+    font-size: 12px;
+  }
+  .ant-table-wrapper .ant-table-thead > tr > th {
+    padding: 6px 8px !important;
+    font-size: 11px;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    padding: 6px 8px !important;
+    line-height: 1.3;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-tag {
+    margin-inline-end: 0;
+    font-size: 10px;
+    line-height: 18px;
+    padding-inline: 5px;
+  }
+  .ant-table-wrapper .ant-table-pagination.ant-pagination {
+    margin: 4px 0 !important;
+    padding: 6px 8px !important;
+  }
+}
+
+/* Phone: compact rows like a mobile app — one-line cells, tighter spacing,
+   full-width table card, smaller pagination. */
+@media (max-width: 767px) {
+  .ant-layout-content .ant-table-wrapper .ant-table-cell,
+  .portal-page .ant-table-wrapper .ant-table-cell {
+    white-space: nowrap;
+  }
+  .ant-table-wrapper .ant-table-thead > tr > th,
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    padding: 4px 6px !important;
+  }
+  .ant-table-wrapper .ant-table-thead > tr > th {
+    font-size: 10.5px;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    font-size: 11px;
+    line-height: 1.28;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-sm {
+    height: 22px;
+    padding-inline: 4px;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    line-height: 24px !important;
+  }
+  .ant-table-wrapper .ant-table-pagination.ant-pagination {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    padding: 4px !important;
+  }
+  .ant-table-wrapper .ant-table-pagination.ant-pagination .ant-pagination-item,
+  .ant-table-wrapper .ant-table-pagination.ant-pagination .ant-pagination-prev,
+  .ant-table-wrapper .ant-table-pagination.ant-pagination .ant-pagination-next {
+    min-width: 26px;
+    height: 26px;
+    line-height: 24px;
+    margin-inline-end: 2px;
+  }
+  .ant-table-wrapper .ant-table-pagination.ant-pagination .ant-pagination-options {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-shell .ant-layout-content,
+  .role-shell .ant-layout-content {
+    padding: 4px !important;
+  }
+  .ant-card:has(.ant-table-wrapper) > .ant-card-body {
+    padding: 0 !important;
+  }
+  .ant-card:has(.ant-table-wrapper) > .ant-card-head {
+    min-height: 34px;
+    padding-inline: 8px;
+  }
+  .ant-card:has(.ant-table-wrapper) > .ant-card-head .ant-card-head-title {
+    padding-block: 6px;
+    font-size: 13px;
+  }
+  .ant-table-wrapper .ant-table-thead > tr > th,
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    padding: 3px 5px !important;
+  }
+  .ant-table-wrapper .ant-table-thead > tr > th {
+    font-size: 10px;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    font-size: 10.5px;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-tag {
+    font-size: 9px;
+    line-height: 16px;
+    padding-inline: 4px;
+  }
+}
+
+/* ===== Mobile UX: compact controls, wrapped toolbars, clean cards/modals ===== */
+@media (max-width: 767px) {
+  /* Page shells never overflow horizontally; content uses the full width. */
+  .app-shell,
+  .role-shell,
+  .portal-page,
+  .bookings-page,
+  .tours-page,
+  .users-page {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  /* Buttons: consistent compact mobile-app sizing instead of oversized desktop buttons. */
+  .app-shell .ant-layout-content .ant-btn,
+  .role-shell .ant-layout-content .ant-btn,
+  .portal-page .ant-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    line-height: 1.2;
+    border-radius: 8px;
+  }
+  .app-shell .ant-layout-content .ant-btn-sm,
+  .role-shell .ant-layout-content .ant-btn-sm,
+  .portal-page .ant-btn-sm {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .app-shell .ant-layout-content .ant-btn-icon-only,
+  .role-shell .ant-layout-content .ant-btn-icon-only,
+  .portal-page .ant-btn-icon-only {
+    width: 30px;
+    padding: 0;
+  }
+  .app-shell .ant-layout-content .ant-btn-sm.ant-btn-icon-only,
+  .role-shell .ant-layout-content .ant-btn-sm.ant-btn-icon-only,
+  .portal-page .ant-btn-sm.ant-btn-icon-only {
+    width: 26px;
+  }
+  .app-shell .ant-layout-content .ant-btn > .anticon + span,
+  .role-shell .ant-layout-content .ant-btn > .anticon + span,
+  .portal-page .ant-btn > .anticon + span {
+    margin-inline-start: 4px;
+  }
+  .app-shell-header-actions .ant-btn,
+  .role-shell-header-actions .ant-btn {
+    height: 30px;
+    padding-inline: 8px;
+  }
+  .app-shell-header-actions .ant-btn-icon-only,
+  .role-shell-header-actions .ant-btn-icon-only {
+    width: 30px;
+    padding: 0;
+  }
+
+  /* Toolbars (Flex/Space inside cards & pages) wrap cleanly instead of squeezing or overflowing. */
+  .app-shell .ant-layout-content .ant-flex,
+  .role-shell .ant-layout-content .ant-flex,
+  .portal-page .ant-flex,
+  .app-shell .ant-layout-content .ant-space,
+  .role-shell .ant-layout-content .ant-space,
+  .portal-page .ant-space {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ant-card-extra {
+    margin-inline-start: 0 !important;
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ant-card-extra .ant-flex,
+  .ant-card-extra .ant-space {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px !important;
+    row-gap: 6px !important;
+  }
+  .ant-card-extra .ant-btn {
+    flex: 0 0 auto;
+  }
+
+  /* Card headers: title on top, actions below in a tidy toolbar. */
+  .app-shell .ant-card-head,
+  .role-shell .ant-card-head,
+  .portal-page .ant-card-head {
+    min-height: 40px;
+    padding-inline: 10px;
+    padding-block: 6px;
+  }
+  .app-shell .ant-card-head-wrapper,
+  .role-shell .ant-card-head-wrapper,
+  .portal-page .ant-card-head-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+  }
+  .app-shell .ant-card-head-title,
+  .role-shell .ant-card-head-title,
+  .portal-page .ant-card-head-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-block: 4px;
+    font-size: 14px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+  .app-shell .ant-card-body,
+  .role-shell .ant-card-body,
+  .portal-page .ant-card-body {
+    padding: 10px;
+  }
+
+  /* Tabs: compact, scrollable strip. */
+  .ant-tabs .ant-tabs-nav {
+    margin-bottom: 8px;
+  }
+  .ant-tabs .ant-tabs-tab {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .ant-tabs .ant-tabs-tab + .ant-tabs-tab {
+    margin-left: 16px;
+  }
+  .ant-tabs .ant-tabs-content-holder {
+    min-width: 0;
+  }
+
+  /* Inputs/selects keep one compact height and fit their container. */
+  .app-shell .ant-layout-content .ant-input,
+  .app-shell .ant-layout-content .ant-input-affix-wrapper,
+  .role-shell .ant-layout-content .ant-input,
+  .role-shell .ant-layout-content .ant-input-affix-wrapper,
+  .portal-page .ant-input,
+  .portal-page .ant-input-affix-wrapper,
+  .app-shell .ant-layout-content .ant-select-single .ant-select-selector,
+  .role-shell .ant-layout-content .ant-select-single .ant-select-selector,
+  .portal-page .ant-select-single .ant-select-selector,
+  .app-shell .ant-layout-content .ant-picker,
+  .role-shell .ant-layout-content .ant-picker,
+  .portal-page .ant-picker {
+    font-size: 12.5px;
+  }
+  .app-shell .ant-layout-content .ant-select,
+  .role-shell .ant-layout-content .ant-select,
+  .portal-page .ant-select {
+    max-width: 100%;
+  }
+
+  /* Modals & drawers: compact spacing and wrapping footer buttons. */
+  .ant-modal {
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+    top: 8px !important;
+    padding-bottom: 8px;
+  }
+  .ant-modal .ant-modal-content {
+    padding: 12px !important;
+    border-radius: 12px;
+  }
+  .ant-modal .ant-modal-header {
+    margin-bottom: 10px;
+  }
+  .ant-modal .ant-modal-title {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .ant-modal .ant-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .ant-modal .ant-modal-footer .ant-btn {
+    margin-inline-start: 0 !important;
+    height: 32px;
+    padding-inline: 12px;
+    font-size: 12.5px;
+  }
+  .ant-drawer .ant-drawer-content-wrapper {
+    max-width: 100vw !important;
+  }
+  .ant-drawer .ant-drawer-header {
+    padding: 10px 12px !important;
+  }
+  .ant-drawer .ant-drawer-body {
+    padding: 12px !important;
+  }
+  .ant-form-item {
+    margin-bottom: 12px;
+  }
+  .ant-form-item .ant-form-item-label > label {
+    font-size: 12.5px;
+  }
+  .ant-pagination {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ant-modal .ant-modal-footer {
+    justify-content: stretch;
+  }
+  .ant-modal .ant-modal-footer .ant-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ant-card-extra .ant-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .ant-card-extra .ant-flex > .ant-btn,
+  .ant-card-extra .ant-space-item {
+    flex: 1 1 auto;
+  }
+  .ant-card-extra .ant-space-item > .ant-btn {
+    width: 100%;
+  }
+  .app-shell .ant-layout-content .ant-btn,
+  .role-shell .ant-layout-content .ant-btn,
+  .portal-page .ant-btn {
+    font-size: 11.5px;
+    padding-inline: 8px;
+  }
+}
+
+/* ===== Mobile buttons: complete handling (overlays, tables, toolbars) ===== */
+@media (max-width: 767px) {
+  /* Buttons inside modals, drawers, popovers and dropdowns (rendered outside app-shell). */
+  .ant-modal .ant-btn,
+  .ant-drawer .ant-btn,
+  .ant-popover .ant-btn,
+  .ant-dropdown .ant-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    line-height: 1.2;
+    border-radius: 8px;
+  }
+  .ant-modal .ant-btn-sm,
+  .ant-drawer .ant-btn-sm,
+  .ant-popover .ant-btn-sm,
+  .ant-dropdown .ant-btn-sm {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .ant-modal .ant-btn-icon-only,
+  .ant-drawer .ant-btn-icon-only,
+  .ant-popover .ant-btn-icon-only,
+  .ant-dropdown .ant-btn-icon-only {
+    width: 30px;
+    padding: 0;
+  }
+  .ant-modal .ant-btn-sm.ant-btn-icon-only,
+  .ant-drawer .ant-btn-sm.ant-btn-icon-only,
+  .ant-popover .ant-btn-sm.ant-btn-icon-only {
+    width: 26px;
+  }
+  .ant-modal .ant-btn > .anticon + span,
+  .ant-drawer .ant-btn > .anticon + span,
+  .ant-popover .ant-btn > .anticon + span {
+    margin-inline-start: 4px;
+  }
+  .ant-modal .ant-modal-body .ant-flex,
+  .ant-modal .ant-modal-body .ant-space,
+  .ant-drawer .ant-drawer-body .ant-flex,
+  .ant-drawer .ant-drawer-body .ant-space {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ant-drawer .ant-drawer-header .ant-drawer-header-title {
+    min-width: 0;
+  }
+  .ant-drawer .ant-drawer-extra {
+    margin-inline-start: auto;
+    flex-shrink: 0;
+  }
+  .ant-drawer .ant-drawer-extra .ant-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  /* Table action buttons: compact, stay in one line inside the cell. */
+  .ant-table-wrapper .ant-table-cell .ant-space {
+    flex-wrap: nowrap !important;
+    row-gap: 0 !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    border-radius: 7px;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-sm {
+    height: 24px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-icon-only {
+    width: 28px;
+    padding: 0;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-sm.ant-btn-icon-only {
+    width: 24px;
+    padding: 0;
+  }
+
+  /* Pagination touch targets compact but tappable. */
+  .ant-pagination .ant-pagination-item,
+  .ant-pagination .ant-pagination-prev,
+  .ant-pagination .ant-pagination-next {
+    min-width: 28px;
+    height: 28px;
+    line-height: 26px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Keep toolbar buttons as compact chips that wrap naturally — do not stretch. */
+  .ant-card-extra .ant-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    justify-content: center;
+  }
+  .ant-card-extra .ant-flex > .ant-btn,
+  .ant-card-extra .ant-space-item {
+    flex: 0 0 auto !important;
+  }
+  .ant-card-extra .ant-space-item > .ant-btn {
+    width: auto !important;
+  }
+  /* Modal footer buttons can share the row on very small screens. */
+  .ant-modal .ant-modal-footer .ant-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* Table action cells remain compact. */
+  .ant-table-wrapper .ant-table-cell .ant-btn {
+    height: 26px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-icon-only {
+    width: 26px;
+    padding: 0;
+  }
+}
+
+/* ===== Mobile spacing: clear gap between buttons/toolbars and tables ===== */
+@media (max-width: 1024px) {
+  /* Keep the table full-bleed left/right, but add breathing room below the
+     card header / toolbar buttons. */
+  .ant-card:has(.ant-table-wrapper) > .ant-card-head {
+    margin-bottom: 8px;
+  }
+  .ant-card:has(.ant-table-wrapper) > .ant-card-body {
+    padding: 8px 0 0 !important;
+  }
+  .ant-card-body > .ant-table-wrapper {
+    margin-top: 8px;
+  }
+  .ant-card-body > .ant-flex + .ant-table-wrapper,
+  .ant-card-body > .ant-space + .ant-table-wrapper,
+  .ant-card-body > form + .ant-table-wrapper {
+    margin-top: 12px;
+  }
+  .ant-card-body > .ant-table-wrapper + .ant-flex,
+  .ant-card-body > .ant-table-wrapper + .ant-space {
+    margin-top: 10px;
+  }
+  .ant-table-wrapper .ant-table-pagination.ant-pagination {
+    margin-top: 8px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Visible spacing between toolbar buttons everywhere. */
+  .ant-card-extra {
+    gap: 8px !important;
+    margin-top: 4px !important;
+  }
+  .ant-card-extra .ant-flex,
+  .ant-card-extra .ant-space {
+    gap: 8px !important;
+    row-gap: 8px !important;
+  }
+  .ant-card-extra .ant-btn + .ant-btn {
+    margin-inline-start: 0 !important;
+  }
+  .ant-modal .ant-modal-footer,
+  .ant-drawer .ant-drawer-extra {
+    gap: 8px !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-space {
+    column-gap: 6px !important;
+  }
+  /* Pagination controls get gap from the table too. */
+  .ant-table-wrapper .ant-table-pagination.ant-pagination {
+    margin: 8px 0 4px !important;
+    padding: 4px 6px !important;
+  }
+}
+
+/* Reduce the gap between the sidebar and content/table (was 24px). */
+@media (min-width: 481px) {
+  .app-shell .ant-layout-content,
+  .role-shell .ant-layout-content {
+    padding: 10px 8px !important;
+  }
+}
+
+/* ===== Mobile navigation drawer (AppShell / RoleShell) ===== */
+.app-mobile-nav-drawer .ant-drawer-content {
+  border-radius: 0 18px 18px 0;
+  overflow: hidden;
+  background: var(--ant-color-bg-container);
+  box-shadow: 12px 0 32px rgba(2, 6, 23, 0.18);
+}
+.app-mobile-nav-drawer .ant-drawer-header {
+  padding: 14px 14px 12px !important;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+}
+.app-mobile-nav-drawer .ant-drawer-header-title {
+  min-width: 0;
+  gap: 8px;
+}
+.app-mobile-nav-drawer .ant-drawer-title {
+  min-width: 0;
+}
+.app-mobile-nav-drawer .ant-drawer-close {
+  width: 32px;
+  height: 32px;
+  margin-inline-end: 2px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text-secondary);
+}
+.app-mobile-nav-drawer .ant-drawer-close:hover {
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+}
+.app-mobile-nav-drawer .ant-drawer-body {
+  padding: 8px 0 0 !important;
+  display: flex;
+  flex-direction: column;
+  background: var(--ant-color-bg-container);
+}
+.app-mobile-nav-drawer .ant-drawer-body > .ant-flex {
+  height: 100%;
+  min-height: 0;
+  flex-wrap: nowrap !important;
+}
+.app-mobile-nav-drawer .ant-menu {
+  border-inline-end: none !important;
+  background: transparent !important;
+  padding: 4px 10px 10px !important;
+  font-size: 13.5px;
+}
+.app-mobile-nav-drawer .ant-menu-item,
+.app-mobile-nav-drawer .ant-menu-submenu-title {
+  height: 42px !important;
+  line-height: 42px !important;
+  width: 100% !important;
+  margin: 3px 0 !important;
+  padding-inline: 12px !important;
+  border-radius: 11px !important;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.app-mobile-nav-drawer .ant-menu-item .anticon,
+.app-mobile-nav-drawer .ant-menu-submenu-title .anticon {
+  font-size: 16px;
+}
+.app-mobile-nav-drawer .ant-menu-item-selected {
+  background: var(--ant-color-primary-bg) !important;
+  color: var(--ant-color-primary) !important;
+  font-weight: 600;
+}
+.app-mobile-nav-drawer .ant-menu-sub.ant-menu-inline {
+  background: transparent !important;
+}
+.app-mobile-nav-drawer .ant-menu-sub .ant-menu-item {
+  height: 38px !important;
+  line-height: 38px !important;
+  padding-inline-start: 36px !important;
+  font-size: 12.5px;
+}
+.app-mobile-nav-drawer .ant-drawer-body > .ant-flex > div:last-child {
+  display: block;
+  flex: 0 0 auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--ant-color-border-secondary);
+  text-align: center;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  background: var(--ant-color-bg-container);
+}
+.app-mobile-nav-drawer .ant-drawer-body > .ant-flex > div:first-child {
+  padding-bottom: 8px;
+}
+
+/* ===== Permissions picker & permissions table on mobile ===== */
+@media (max-width: 767px) {
+  .permission-picker {
+    max-height: 58vh !important;
+    padding-right: 2px;
+  }
+  .permission-picker-group-title {
+    display: block;
+    margin-bottom: 2px;
+  }
+  .permission-picker .permission-picker-grid {
+    display: grid !important;
+    grid-template-columns: 1fr;
+    gap: 6px !important;
+    margin-inline: 0 !important;
+    margin-top: 6px !important;
+    width: 100%;
+  }
+  .permission-picker .permission-picker-item {
+    width: 100% !important;
+    max-width: 100%;
+    flex: 0 0 100% !important;
+    padding-inline: 0 !important;
+  }
+  .permission-picker .permission-picker-checkbox {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    margin-inline-start: 0 !important;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: var(--ant-color-fill-quaternary);
+    font-size: 12px;
+    line-height: 1.35;
+    word-break: break-word;
+    white-space: normal;
+  }
+  .permission-picker .permission-picker-checkbox > span:last-child {
+    padding-inline-start: 8px;
+    padding-inline-end: 0;
+  }
+  .permission-picker .permission-picker-checkbox .ant-checkbox {
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+  /* Roles checkboxes in the Permissions modal also stack cleanly. */
+  .ant-modal .ant-modal-body .ant-row {
+    margin-inline: 0 !important;
+  }
+  .ant-modal .ant-modal-body .ant-row > .ant-col {
+    padding-inline: 0 !important;
+  }
+  .ant-modal .ant-modal-body .ant-checkbox-wrapper {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  /* Permissions table: keep columns readable and horizontally scrollable. */
+  .users-page .ant-tabs-tabpane .ant-table-wrapper .ant-table-content {
+    overflow-x: auto;
+  }
+  .users-page .ant-table-cell .ant-typography code {
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .permission-picker .permission-picker-checkbox {
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+}
+
+/* ===== Readable mobile scale (follow accessible mobile sizing) ===== */
+@media (max-width: 1024px) {
+  .ant-layout-content .ant-table-wrapper .ant-table {
+    font-size: 13px !important;
+  }
+  .ant-layout-content .ant-table-wrapper .ant-table-thead > tr > th {
+    font-size: 12px !important;
+    padding: 8px 9px !important;
+  }
+  .ant-layout-content .ant-table-wrapper .ant-table-tbody > tr > td {
+    font-size: 12.5px !important;
+    padding: 8px 9px !important;
+    line-height: 1.4 !important;
+  }
+  .ant-layout-content .ant-table-wrapper .ant-table-cell .ant-tag {
+    font-size: 11px !important;
+    line-height: 20px !important;
+  }
+  .ant-card-extra .ant-btn,
+  .portal-page .ant-btn {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Buttons: comfortable 34px tap height (small 28px). */
+  .app-shell .ant-layout-content .ant-btn,
+  .role-shell .ant-layout-content .ant-btn,
+  .portal-page .ant-btn,
+  .ant-modal .ant-btn,
+  .ant-drawer .ant-btn,
+  .ant-popover .ant-btn,
+  .ant-dropdown .ant-btn {
+    height: 34px !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+    border-radius: 9px !important;
+  }
+  .app-shell .ant-layout-content .ant-btn-sm,
+  .role-shell .ant-layout-content .ant-btn-sm,
+  .portal-page .ant-btn-sm,
+  .ant-modal .ant-btn-sm,
+  .ant-drawer .ant-btn-sm,
+  .ant-popover .ant-btn-sm,
+  .ant-dropdown .ant-btn-sm {
+    height: 28px !important;
+    padding: 0 9px !important;
+    font-size: 12px !important;
+  }
+  .app-shell .ant-layout-content .ant-btn-icon-only,
+  .role-shell .ant-layout-content .ant-btn-icon-only,
+  .portal-page .ant-btn-icon-only,
+  .ant-modal .ant-btn-icon-only,
+  .ant-drawer .ant-btn-icon-only,
+  .ant-popover .ant-btn-icon-only {
+    width: 34px !important;
+    padding: 0 !important;
+  }
+  .app-shell .ant-layout-content .ant-btn-sm.ant-btn-icon-only,
+  .role-shell .ant-layout-content .ant-btn-sm.ant-btn-icon-only,
+  .portal-page .ant-btn-sm.ant-btn-icon-only,
+  .ant-modal .ant-btn-sm.ant-btn-icon-only,
+  .ant-drawer .ant-btn-sm.ant-btn-icon-only {
+    width: 28px !important;
+    padding: 0 !important;
+  }
+  .app-shell-header-actions .ant-btn,
+  .role-shell-header-actions .ant-btn {
+    height: 34px !important;
+    padding-inline: 9px !important;
+  }
+  .app-shell-header-actions .ant-btn-icon-only,
+  .role-shell-header-actions .ant-btn-icon-only {
+    width: 34px !important;
+    padding: 0 !important;
+  }
+
+  /* Tables: 12.5px body / 11.5px headers — readable but still compact. */
+  .ant-layout-content .ant-table-wrapper .ant-table-thead > tr > th,
+  .portal-page .ant-table-wrapper .ant-table-thead > tr > th {
+    font-size: 11.5px !important;
+    padding: 6px 7px !important;
+  }
+  .ant-layout-content .ant-table-wrapper .ant-table-tbody > tr > td,
+  .portal-page .ant-table-wrapper .ant-table-tbody > tr > td {
+    font-size: 12.5px !important;
+    padding: 6px 7px !important;
+    line-height: 1.35 !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn {
+    height: 30px !important;
+    padding: 0 9px !important;
+    font-size: 12px !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-sm {
+    height: 26px !important;
+    padding: 0 7px !important;
+    font-size: 11.5px !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-icon-only {
+    width: 30px !important;
+    padding: 0 !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-btn-sm.ant-btn-icon-only {
+    width: 26px !important;
+    padding: 0 !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-tag {
+    font-size: 11px !important;
+    line-height: 20px !important;
+    padding-inline: 6px !important;
+  }
+
+  /* Cards, tabs, forms, inputs and overlays. */
+  .app-shell .ant-card-head-title,
+  .role-shell .ant-card-head-title,
+  .portal-page .ant-card-head-title {
+    font-size: 15px !important;
+  }
+  .ant-tabs .ant-tabs-tab {
+    font-size: 14px !important;
+    padding: 7px 0 !important;
+  }
+  .ant-modal .ant-modal-title {
+    font-size: 16px !important;
+  }
+  .ant-modal .ant-modal-body {
+    font-size: 13.5px;
+  }
+  .app-shell .ant-layout-content .ant-input,
+  .app-shell .ant-layout-content .ant-input-affix-wrapper,
+  .role-shell .ant-layout-content .ant-input,
+  .role-shell .ant-layout-content .ant-input-affix-wrapper,
+  .portal-page .ant-input,
+  .portal-page .ant-input-affix-wrapper,
+  .app-shell .ant-layout-content .ant-select-single .ant-select-selector,
+  .role-shell .ant-layout-content .ant-select-single .ant-select-selector,
+  .portal-page .ant-select-single .ant-select-selector,
+  .app-shell .ant-layout-content .ant-picker,
+  .role-shell .ant-layout-content .ant-picker,
+  .portal-page .ant-picker {
+    font-size: 13px !important;
+  }
+  .ant-form-item .ant-form-item-label > label {
+    font-size: 13px !important;
+  }
+  .ant-modal .ant-modal-footer .ant-btn {
+    height: 36px !important;
+    font-size: 13px !important;
+  }
+  .ant-pagination .ant-pagination-item,
+  .ant-pagination .ant-pagination-prev,
+  .ant-pagination .ant-pagination-next {
+    min-width: 30px !important;
+    height: 30px !important;
+    line-height: 28px !important;
+    font-size: 12.5px !important;
+  }
+  .permission-picker .permission-picker-checkbox {
+    font-size: 12.5px !important;
+  }
+  body,
+  .ant-typography {
+    -webkit-text-size-adjust: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .ant-layout-content .ant-table-wrapper .ant-table-thead > tr > th,
+  .portal-page .ant-table-wrapper .ant-table-thead > tr > th {
+    font-size: 11px !important;
+    padding: 5px 6px !important;
+  }
+  .ant-layout-content .ant-table-wrapper .ant-table-tbody > tr > td,
+  .portal-page .ant-table-wrapper .ant-table-tbody > tr > td {
+    font-size: 12px !important;
+    padding: 5px 6px !important;
+  }
+  .app-shell .ant-layout-content .ant-btn,
+  .role-shell .ant-layout-content .ant-btn,
+  .portal-page .ant-btn {
+    height: 32px !important;
+    padding-inline: 10px !important;
+    font-size: 12.5px !important;
+  }
+  .app-shell .ant-layout-content .ant-btn-sm,
+  .role-shell .ant-layout-content .ant-btn-sm,
+  .portal-page .ant-btn-sm {
+    height: 28px !important;
+    font-size: 12px !important;
+  }
+  .ant-table-wrapper .ant-table-cell .ant-tag {
+    font-size: 10.5px !important;
+    line-height: 19px !important;
+  }
+  .ant-card-extra .ant-btn {
+    height: 32px !important;
+    font-size: 12.5px !important;
+  }
+}
+
+/* ===== Mobile CRUD tabs (Users / Roles / Permissions / Mailboxes, Bookings, etc.) ===== */
+@media (max-width: 767px) {
+  .users-page .ant-tabs > .ant-tabs-nav,
+  .bookings-page .ant-tabs > .ant-tabs-nav,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav,
+  .portal-page .ant-tabs > .ant-tabs-nav {
+    margin: 0 0 10px !important;
+    padding: 0;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap {
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap::-webkit-scrollbar,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap::-webkit-scrollbar,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap::-webkit-scrollbar,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap::-webkit-scrollbar {
+    display: none;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-list,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-list,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-nav-list,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+    gap: 3px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--ant-color-fill-quaternary);
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-tab,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab {
+    margin: 0 !important;
+    padding: 7px 12px !important;
+    border-radius: 9px;
+    font-size: 13px !important;
+    line-height: 1.2;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab {
+    margin-left: 0 !important;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn {
+    color: var(--ant-color-text-secondary);
+    font-weight: 500;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active {
+    background: var(--ant-color-bg-container);
+    box-shadow: 0 1px 3px rgba(2, 6, 23, 0.12);
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
+    color: var(--ant-color-primary) !important;
+    font-weight: 600;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-ink-bar,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-ink-bar,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-ink-bar,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+    display: none;
+  }
+  .users-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-operations,
+  .bookings-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-operations,
+  .ant-layout-content .ant-tabs > .ant-tabs-nav .ant-tabs-nav-operations,
+  .portal-page .ant-tabs > .ant-tabs-nav .ant-tabs-nav-operations {
+    display: none !important;
+  }
+}
+
+/* ===== Mobile User Details drawer ===== */
+@media (max-width: 767px) {
+  .user-detail-drawer .ant-drawer-content-wrapper {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+  .user-detail-drawer .ant-drawer-content {
+    border-radius: 0 !important;
+  }
+  .user-detail-drawer .ant-drawer-header {
+    padding: 12px 12px 10px !important;
+  }
+  .user-detail-drawer .ant-drawer-title {
+    font-size: 15px !important;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .user-detail-drawer .ant-drawer-body {
+    padding: 12px !important;
+  }
+  .user-detail-drawer .ant-drawer-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    border-top: 1px solid var(--ant-color-border-secondary);
+  }
+  .user-detail-drawer .ant-drawer-footer .ant-btn {
+    height: 36px !important;
+    padding-inline: 14px !important;
+    font-size: 13px !important;
+  }
+  .user-detail-drawer .user-detail-content {
+    gap: 12px !important;
+  }
+  .user-detail-drawer .ant-descriptions-header {
+    margin-bottom: 8px !important;
+  }
+  .user-detail-drawer .ant-descriptions-title {
+    font-size: 13.5px !important;
+  }
+  .user-detail-drawer .ant-descriptions-bordered .ant-descriptions-view {
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .user-detail-drawer .ant-descriptions-row > th,
+  .user-detail-drawer .ant-descriptions-row > td {
+    padding: 6px 8px !important;
+    font-size: 12.5px !important;
+    line-height: 1.4;
+  }
+  .user-detail-drawer .ant-descriptions-item-label {
+    width: 110px;
+    min-width: 110px;
+    font-weight: 600;
+  }
+  .user-detail-drawer .ant-descriptions-item-content {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ===== Accounting Room custom layout ===== */
+.accounting-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+}
+.accounting-page .accounting-header {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  background: linear-gradient(135deg, var(--ant-color-bg-container), var(--ant-color-fill-quaternary));
+}
+.accounting-page .accounting-header .ant-typography h4,
+.accounting-page .accounting-header h4 {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+.accounting-page > .ant-card,
+.accounting-page .ant-card {
+  border-radius: 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  box-shadow: 0 2px 10px rgba(2, 6, 23, 0.04);
+  overflow: hidden;
+}
+.accounting-page .ant-card > .ant-card-head {
+  min-height: 46px;
+  padding: 0 14px;
+  background: var(--ant-color-fill-quaternary);
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.accounting-page .ant-card > .ant-card-head .ant-card-head-title {
+  font-size: 14px;
+  font-weight: 700;
+  padding-block: 10px;
+}
+.accounting-page .ant-card > .ant-card-body {
+  padding: 14px;
+}
+.accounting-page .ant-card .ant-card .ant-card-head {
+  background: transparent;
+}
+.accounting-page .ant-statistic-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  font-weight: 600;
+  color: var(--ant-color-text-secondary);
+}
+.accounting-page .ant-statistic-content {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.accounting-page .ant-alert {
+  border-radius: 10px;
+}
+.accounting-page .ant-table-wrapper .ant-table-container {
+  border-radius: 10px;
+}
+.accounting-page .ant-table-wrapper .ant-table-content {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.accounting-page .ant-empty {
+  margin: 28px 0;
+}
+.accounting-page .ant-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* Period details stats wrap nicely on narrower screens */
+@media (max-width: 992px) {
+  .accounting-page .ant-row > .ant-col {
+    min-width: 0;
+  }
+}
+@media (max-width: 767px) {
+  .accounting-page {
+    gap: 10px;
+  }
+  .accounting-page .accounting-header {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .accounting-page .ant-card > .ant-card-head {
+    min-height: 40px;
+    padding: 0 10px;
+  }
+  .accounting-page .ant-card > .ant-card-head .ant-card-head-title {
+    font-size: 13.5px;
+    padding-block: 8px;
+  }
+  .accounting-page .ant-card > .ant-card-body {
+    padding: 10px;
+  }
+  .accounting-page .ant-statistic-title {
+    font-size: 10.5px;
+  }
+  .accounting-page .ant-statistic-content {
+    font-size: 16px;
+  }
+  .accounting-page .ant-card .ant-card {
+    border-radius: 12px;
+  }
+  /* Filters/actions stack tightly with clear spacing. */
+  .accounting-page .ant-space-vertical {
+    width: 100%;
+  }
+  .accounting-page .ant-btn-block + .ant-btn-block {
+    margin-top: 8px !important;
+  }
+}
+
+/* ===== Transportation page custom layout ===== */
+.transport-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+}
+.transport-page-header {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  background: linear-gradient(135deg, var(--ant-color-bg-container), var(--ant-color-fill-quaternary));
+}
+.transport-page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ant-color-text);
+  letter-spacing: -0.2px;
+}
+.transport-page-title .anticon {
+  color: var(--ant-color-primary);
+  font-size: 19px;
+}
+.transport-page-subtitle {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ant-color-text-secondary);
+}
+
+/* Pill tabs like a mobile app / segmented control */
+.transport-page > .ant-tabs > .ant-tabs-nav {
+  margin: 0 0 4px !important;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap {
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-nav-wrap::-webkit-scrollbar {
+  display: none;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--ant-color-fill-quaternary);
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-tab {
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  border-radius: 9px;
+  font-size: 13px !important;
+  line-height: 1.2;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab {
+  margin-left: 0 !important;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn {
+  color: var(--ant-color-text-secondary);
+  font-weight: 500;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active {
+  background: var(--ant-color-bg-container);
+  box-shadow: 0 1px 3px rgba(2, 6, 23, 0.12);
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--ant-color-primary) !important;
+  font-weight: 600;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+  display: none;
+}
+.transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-nav-operations {
+  display: none !important;
+}
+
+/* Cards & tables */
+.transport-page .ant-card {
+  border-radius: 14px;
+  border: 1px solid var(--ant-color-border-secondary);
+  box-shadow: 0 2px 10px rgba(2, 6, 23, 0.04);
+  overflow: hidden;
+}
+.transport-page .ant-card > .ant-card-body {
+  padding: 14px;
+}
+.transport-page .ant-table-wrapper .ant-table-container {
+  border-radius: 10px;
+  overflow: hidden;
+}
+.transport-page .ant-table-wrapper .ant-table-thead > tr > th {
+  background: var(--ant-color-fill-quaternary) !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+.transport-page .ant-table-wrapper .ant-table-tbody > tr > td {
+  vertical-align: middle;
+  font-size: 12.5px;
+}
+.transport-page .ant-table-wrapper .ant-table-tbody > tr > td .ant-typography {
+  font-size: 12.5px;
+}
+.transport-page .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin: 10px 0 0 !important;
+  padding: 4px 0 0 !important;
+}
+.transport-page .ant-table-wrapper .ant-table-cell .ant-btn {
+  border-radius: 8px;
+}
+
+@media (max-width: 767px) {
+  .transport-page {
+    gap: 10px;
+  }
+  .transport-page-header {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .transport-page-title {
+    font-size: 16px;
+  }
+  .transport-page-subtitle {
+    font-size: 12px;
+  }
+  .transport-page > .ant-tabs > .ant-tabs-nav .ant-tabs-tab {
+    padding: 7px 11px !important;
+    font-size: 12.5px !important;
+  }
+  .transport-page .ant-card > .ant-card-body {
+    padding: 10px 0 0 !important;
+  }
+  .transport-page .ant-card > .ant-card-body > div:first-child:not(.ant-table-wrapper) {
+    padding: 0 10px;
+  }
+  .transport-page .ant-table-wrapper {
+    margin-top: 8px;
+  }
+  .transport-page .ant-table-wrapper .ant-table-pagination.ant-pagination {
+    padding: 4px 8px 8px !important;
+  }
+}

@@ -821,6 +821,7 @@ export function PeriodTab({
                     size="small"
                     dataSource={preview.lines}
                     pagination={false}
+                    scroll={{ x: "max-content" }}
                     columns={[
                       {
                         title: "#",
@@ -906,6 +907,7 @@ export function PeriodTab({
                     size="small"
                     dataSource={preview.lines}
                     pagination={false}
+                    scroll={{ x: "max-content" }}
                     columns={[
                       {
                         title: "#",
@@ -1056,7 +1058,7 @@ export function QueueTab({
 
   return (
     <Card size="small">
-      <Row gutter={8} style={{ marginBottom: 12 }}>
+      <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
         <Col xs={24} md={8}>
           <Input
             allowClear
@@ -1066,7 +1068,7 @@ export function QueueTab({
             onChange={(e) => setSearch(e.target.value)}
           />
         </Col>
-        <Col xs={12} md={4}>
+        <Col xs={24} sm={12} md={4}>
           <Select
             allowClear
             placeholder="Tour type"
@@ -1079,7 +1081,7 @@ export function QueueTab({
             ]}
           />
         </Col>
-        <Col xs={12} md={12}>
+        <Col xs={24} sm={12} md={12}>
           <DatePicker.RangePicker
             style={{ width: "100%" }}
             value={
@@ -1104,6 +1106,8 @@ export function QueueTab({
         size="small"
         loading={loading}
         dataSource={filteredItems}
+        scroll={{ x: "max-content" }}
+        tableLayout="auto"
         pagination={{
           current: page.current,
           pageSize: page.pageSize,
@@ -1122,6 +1126,7 @@ export function QueueTab({
           {
             title: "Trip",
             align: "center",
+            width: 240,
             render: (_: unknown, r: QueueItem) => (
               <>
                 <Typography.Text strong>{r.code ?? "—"}</Typography.Text>
@@ -1161,6 +1166,7 @@ export function QueueTab({
           {
             title: "Payee / crew",
             align: "center",
+            width: 160,
             render: (_: unknown, r: QueueItem) => (
               <>
                 {r.partner?.name ?? r.guide?.name ?? r.driver?.name ?? "—"}
@@ -1178,6 +1184,7 @@ export function QueueTab({
           {
             title: "Final money",
             align: "center",
+            width: 220,
             sorter: (a, b) => Math.abs(a.net) - Math.abs(b.net),
             defaultSortOrder: "descend",
             render: (_: unknown, r: QueueItem) => (
@@ -1198,6 +1205,7 @@ export function QueueTab({
           {
             title: "Waiting",
             align: "center",
+            width: 90,
             render: (_: unknown, r: QueueItem) => (
               <Tag color={r.waitingDays > 7 ? "red" : r.waitingDays > 3 ? "orange" : "default"}>
                 {r.waitingDays} days
@@ -1207,6 +1215,7 @@ export function QueueTab({
           {
             title: "Actions",
             align: "center",
+            width: 160,
             render: (_: unknown, r: QueueItem) => {
               const verified = !!r.moneyVerifiedAt;
               if (verified) {
@@ -1654,6 +1663,7 @@ return (
         loading={loading}
         dataSource={rows}
         pagination={false}
+        scroll={{ x: "max-content" }}
         locale={{ emptyText: "No entries yet" }}
         columns={[
           {
@@ -1901,6 +1911,7 @@ export function HistoryTab({
         size="small"
         loading={loading}
         dataSource={rows}
+        scroll={{ x: "max-content" }}
         pagination={{
           current: page.current,
           pageSize: page.pageSize,
@@ -1918,6 +1929,7 @@ export function HistoryTab({
               size="small"
               pagination={false}
               dataSource={r.lines}
+              scroll={{ x: "max-content" }}
               columns={[
                 {
                   title: "#",
@@ -2121,6 +2133,7 @@ export function HistoryTab({
             size="small"
             pagination={false}
             dataSource={open.lines}
+            scroll={{ x: "max-content" }}
             columns={[
               {
                 title: "#",

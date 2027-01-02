@@ -481,6 +481,7 @@ export default function BookingPaymentsTab() {
                 size="small"
                 pagination={false}
                 dataSource={selected.payments ?? []}
+                scroll={{ x: "max-content" }}
                 locale={{ emptyText: "No payment records" }}
                 columns={[
                   {
